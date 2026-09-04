@@ -5,10 +5,25 @@ from pathlib import Path
 from unittest.mock import patch
 import numpy as np
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from mobileclip_classifier import MobileCLIPClassifier, normalize
+from mobileclip_classifier import MobileCLIPClassifier, normalize, WhiteSquarePad
+from PIL import Image
 from run_text_prompt_count import white_background_crop, crop_image
 
 class ContractTests(unittest.TestCase):
+    def test_white_square_preserves_whole_image(self):
+        for width, height in [(40, 200), (200, 40), (41, 200), (40, 40)]:
+            original = np.zeros((height, width, 3), dtype=np.uint8)
+            original[0, :] = (255, 0, 0)
+            original[-1, :] = (0, 0, 255)
+            padded = np.asarray(WhiteSquarePad()(Image.fromarray(original)))
+            side = max(width, height)
+            x, y = (side-width)//2, (side-height)//2
+            self.assertEqual(padded.shape, (side, side, 3))
+            np.testing.assert_array_equal(padded[y:y+height, x:x+width], original)
+            outside = np.ones((side, side), dtype=bool)
+            outside[y:y+height, x:x+width] = False
+            self.assertTrue(np.all(padded[outside] == 255))
+
     def test_web_backend_compatibility(self):
         import web_app as web
         from fastapi.testclient import TestClient

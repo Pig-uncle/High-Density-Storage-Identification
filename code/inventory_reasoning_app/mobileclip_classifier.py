@@ -15,6 +15,23 @@ from PIL import Image
 MODEL_REVISION = "6ded45853e73bf3d0d5ccd245c3493cdd694e015"
 ROOT = Path(__file__).resolve().parents[2]
 
+
+class WhiteSquarePad:
+    """Preserve the entire object before the official resize/center crop."""
+
+    def __call__(self, image):
+        image = image.convert("RGB")
+        width, height = image.size
+        if min(width, height) <= 0:
+            raise ValueError("Cannot preprocess an empty image")
+        side = max(width, height)
+        canvas = Image.new("RGB", (side, side), (255, 255, 255))
+        canvas.paste(image, ((side - width) // 2, (side - height) // 2))
+        return canvas
+
+    def __repr__(self):
+        return "WhiteSquarePad(version=1, fill=255, alignment=center)"
+
 # Offline, reviewable translations. These do not infer invisible brands or dimensions.
 ENGLISH = dict(pair.split("=", 1) for pair in """
 一字螺丝刀=flat head screwdriver
@@ -154,6 +171,10 @@ class MobileCLIPClassifier:
         if not self.path.exists():
             raise FileNotFoundError(f"Download apple/MobileCLIP2-S4 to {model_dir}")
         self.model, _, self.preprocess = open_clip.create_model_and_transforms("MobileCLIP2-S4", pretrained=str(self.path), device=self.device)
+        from torchvision.transforms import Compose
+        # Applied identically to reference images and query crops. Its repr is
+        # part of the cache fingerprint, invalidating old center-cropped vectors.
+        self.preprocess = Compose([WhiteSquarePad(), self.preprocess])
         self.model.eval()
         self.tokenizer = open_clip.get_tokenizer("MobileCLIP2-S4")
         self.cache_hit = False
