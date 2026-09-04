@@ -1,0 +1,12 @@
+.venv*/
+.cache/
+data/
+models/
+outputs/
+test/
+__pycache__/
+*.pyc
+.env
+.env.*
+webui_config.json
+*.log

@@ -1,0 +1,23 @@
+# Core data and image processing
+openpyxl>=3.1
+pandas>=2.2
+numpy>=1.26
+pillow>=10.0
+opencv-python>=4.9
+
+# Detection / segmentation adapters
+ultralytics>=8.3.0
+git+https://github.com/ultralytics/CLIP.git
+
+# OCR for specification refinement
+paddlepaddle-gpu
+paddleocr>=2.10,<3.0
+
+# SigLIP / CLIP-style visual-text matching
+transformers>=4.45
+accelerate>=0.34
+safetensors>=0.4
+sentencepiece>=0.2
+
+# Utilities
+tqdm>=4.66

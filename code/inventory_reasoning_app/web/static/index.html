@@ -1,0 +1,940 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>物资识别 WebUI</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --panel: #ffffff;
+      --line: #d9dee6;
+      --text: #17202a;
+      --muted: #657386;
+      --accent: #0f766e;
+      --warn: #b45309;
+      --bad: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+    header {
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      border-bottom: 1px solid var(--line);
+      background: #fff;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+    h1 { font-size: 18px; margin: 0; }
+    main {
+      display: grid;
+      grid-template-columns: 390px minmax(0, 1fr);
+      gap: 14px;
+      padding: 14px;
+    }
+    section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    h2 { font-size: 15px; margin: 0 0 12px; }
+    label { display: block; color: var(--muted); margin: 10px 0 5px; }
+    input, textarea, select, button {
+      font: inherit;
+    }
+    input, textarea, select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 8px 9px;
+      background: #fff;
+      color: var(--text);
+    }
+    textarea { min-height: 70px; resize: vertical; }
+    button {
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: white;
+      border-radius: 4px;
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: white;
+      color: var(--accent);
+    }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > * { flex: 1; }
+    .drop {
+      border: 2px dashed #aab4c0;
+      border-radius: 6px;
+      padding: 18px;
+      color: var(--muted);
+      text-align: center;
+      background: #fbfcfd;
+      margin-top: 8px;
+    }
+    .drop.dragover { border-color: var(--accent); background: #ecfdf5; }
+    .status {
+      color: var(--muted);
+      white-space: pre-wrap;
+      min-height: 22px;
+    }
+    .terminal-section {
+      margin: 0 14px 14px;
+    }
+    .terminal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .terminal {
+      height: 240px;
+      overflow: auto;
+      border: 1px solid #1f2937;
+      border-radius: 6px;
+      background: #07111f;
+      color: #d1fae5;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      padding: 10px;
+      white-space: pre-wrap;
+    }
+    .preview-wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 14px;
+    }
+    .image-panel {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      min-height: 360px;
+      background: #0b1220;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: auto;
+    }
+    .image-panel img {
+      max-width: 100%;
+      max-height: 78vh;
+      display: block;
+    }
+    .candidate-list {
+      max-height: 78vh;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 8px;
+    }
+    .candidate {
+      border-bottom: 1px solid var(--line);
+      padding: 8px 0;
+    }
+    .candidate:last-child { border-bottom: none; }
+    .candidate img {
+      width: 100%;
+      max-height: 160px;
+      object-fit: contain;
+      background: #111827;
+      border-radius: 4px;
+      margin-top: 6px;
+    }
+    .candidate-media {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .candidate-media img {
+      margin-top: 0;
+      min-height: 96px;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .header-actions button {
+      padding: 6px 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 13px;
+    }
+    th, td {
+      border: 1px solid var(--line);
+      padding: 6px;
+      vertical-align: top;
+      word-break: break-word;
+    }
+    th { background: #eef2f7; }
+    td select { padding: 5px; }
+    .small { color: var(--muted); font-size: 12px; }
+    .badge {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 2px 8px;
+      background: #e6fffb;
+      color: var(--accent);
+      font-size: 12px;
+    }
+    .prompt-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .prompt-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 4px 6px;
+      background: #f8fafc;
+      font-size: 12px;
+    }
+    .prompt-chip button {
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border-color: #cbd5e1;
+      background: white;
+      color: #334155;
+    }
+    .catalog-preview {
+      margin-top: 8px;
+      max-height: 180px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: #fff;
+    }
+    .catalog-preview table {
+      font-size: 12px;
+    }
+    .warn { color: var(--warn); }
+    .bad { color: var(--bad); }
+    @media (max-width: 1100px) {
+      main { grid-template-columns: 1fr; }
+      .preview-wrap { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>物资识别 WebUI</h1>
+    <div class="header-actions">
+      <div class="status" id="topStatus">加载中...</div>
+      <button id="clearWorkspace" class="secondary" type="button">清空</button>
+    </div>
+  </header>
+  <main>
+    <aside>
+      <section>
+        <h2>目录与图片</h2>
+        <label>Excel 路径</label>
+        <input id="catalogPath" />
+        <div class="drop" id="catalogDrop">拖拽 Excel 到这里，或点击选择<input id="catalogFile" type="file" accept=".xlsx,.xls" hidden /></div>
+        <label>Sheet</label>
+        <input id="sheetName" value="Sheet1" />
+        <button id="loadCatalog">导入 Excel</button>
+        <div class="small" id="catalogInfo"></div>
+        <div class="catalog-preview">
+          <table>
+            <thead>
+              <tr><th style="width:54px">行</th><th style="width:110px">物资名称</th><th>规格型号</th></tr>
+            </thead>
+            <tbody id="catalogPreviewBody">
+              <tr><td colspan="3" class="small">目录加载中...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <label>图片路径</label>
+        <input id="imagePath" />
+        <div class="drop" id="imageDrop">拖拽图片到这里，或点击选择<input id="imageFile" type="file" accept="image/*" hidden /></div>
+        <button id="loadImage">加载图片</button>
+        <div class="small" id="imageInfo"></div>
+      </section>
+
+      <section>
+        <h2>配置</h2>
+        <label>输出目录</label>
+        <input id="outputDir" />
+        <label>SAM prompts</label>
+        <select id="samPromptPreset">
+          <option value="default">默认完整 prompts</option>
+          <option value="simple">简单模式：锤/工具</option>
+          <option value="hardware">五金工具模式</option>
+          <option value="custom">自定义</option>
+        </select>
+        <div class="row" style="margin-top:8px">
+          <input id="samPromptAdd" placeholder="添加 prompt，例如 hammer" />
+          <button id="addSamPrompt" class="secondary" type="button">添加</button>
+        </div>
+        <div id="samPromptList" class="prompt-list"></div>
+        <textarea id="samPrompts" style="display:none"></textarea>
+        <div class="row">
+          <div><label>SAM 阈值</label><input id="samThreshold" type="number" step="0.01" /></div>
+          <div><label>Mask 阈值</label><input id="samMaskThreshold" type="number" step="0.01" /></div>
+        </div>
+        <div class="row">
+          <div><label>最小面积</label><input id="minArea" type="number" step="0.001" /></div>
+          <div><label>最大面积</label><input id="maxArea" type="number" step="0.01" /></div>
+        </div>
+        <div class="row">
+          <div><label>SAM 长边</label><input id="samLongSide" type="number" step="64" /></div>
+          <div><label>重叠去重</label><input id="dedupeContainment" type="number" step="0.01" /></div>
+        </div>
+        <label>最多候选数（0 不限制）</label>
+        <input id="maxCandidates" type="number" step="1" />
+        <label>Qwen 模型目录</label>
+        <select id="qwenModelPreset">
+          <option value="F:\密集库\models\qwen\Qwen3-VL-2B-Instruct">Qwen3-VL-2B-Instruct</option>
+          <option value="F:\密集库\models\qwen\Qwen3.5-4B">Qwen3.5-4B</option>
+          <option value="custom">自定义路径</option>
+        </select>
+        <input id="qwenDir" />
+        <label for="classifierType">分类器</label>
+        <select id="classifierType"><option value="qwen">Qwen（本地 / API）</option><option value="mobileclip2">MobileCLIP2-S4 图文原型融合</option></select>
+        <label for="mobileclipDir">MobileCLIP2-S4 模型目录</label><input id="mobileclipDir" />
+        <label for="mobileclipAlpha">图像原型权重 α（文本权重为 1−α）</label><input id="mobileclipAlpha" type="number" min="0" max="1" step="0.05" value="0.5" />
+        <button id="buildPrototypes" type="button">构建 / 检查图文原型缓存</button><div id="prototypeStatus" class="small"></div>
+        <label for="qwenBackend">Qwen backend（仅 Qwen 分类使用）</label>
+        <select id="qwenBackend">
+          <option value="siliconflow">SiliconFlow API · Qwen3.6-35B-A3B</option>
+          <option value="transformers">Transformers int8 default</option>
+          <option value="vllm">vLLM faster, if installed</option>
+          <option value="auto">Auto: vLLM then Transformers</option>
+        </select>
+        <label>SiliconFlow model</label>
+        <input id="siliconflowModel" value="Qwen/Qwen3.6-35B-A3B" />
+        <label>SiliconFlow API base URL</label>
+        <input id="siliconflowBaseUrl" value="https://api.siliconflow.cn/v1" />
+        <label>SiliconFlow API Key <span class="badge" id="siliconflowKeyStatus">not configured</span></label>
+        <input id="siliconflowApiKey" type="password" autocomplete="off" placeholder="Enter once; it will not be saved to disk" />
+        <label class="row" style="justify-content:flex-start;margin-top:10px">
+          <input id="qwenThinking" type="checkbox" checked style="width:auto;flex:0" />
+          <span>开启 Qwen thinking</span>
+        </label>
+        <div class="row">
+          <button id="saveConfig" class="secondary">保存配置</button>
+          <button id="refreshStatus" class="secondary">状态</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>运行</h2>
+        <div class="row">
+          <button id="runSam">运行 SAM</button>
+          <button id="runQwen">分类选中候选</button>
+        </div>
+        <button id="runEndToEnd" style="width:100%;margin-top:8px">端到端识别</button>
+        <button id="saveResults" style="width:100%;margin-top:8px">保存最终结果</button>
+        <div class="status" id="runStatus"></div>
+      </section>
+    </aside>
+
+    <div>
+      <section>
+        <h2>SAM 分割预览 <span class="badge" id="candidateCount">0 个候选</span></h2>
+        <div class="preview-wrap">
+          <div class="image-panel"><img id="mainPreview" alt="preview" /></div>
+          <div class="candidate-list" id="candidateList"></div>
+        </div>
+      </section>
+
+      <section>
+        <h2>最终分类结果</h2>
+        <div style="overflow:auto">
+          <table id="resultTable">
+            <thead>
+              <tr>
+                <th style="width:56px">计数</th>
+                <th style="width:160px">大类别</th>
+                <th style="width:250px">小类别/规格</th>
+                <th style="width:130px">状态</th>
+                <th style="width:90px">置信度</th>
+                <th>理由</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <section class="terminal-section">
+    <div class="terminal-head">
+      <h2 style="margin:0">运行详情 Terminal</h2>
+      <button id="clearTerminal" class="secondary" style="flex:0">清空</button>
+    </div>
+    <div id="terminal" class="terminal">等待后端日志...</div>
+  </section>
+
+  <script>
+    let config = {};
+    let catalog = null;
+    let imageInfo = null;
+    let candidates = [];
+    let rows = [];
+    let samPromptItems = [];
+    let samBusy = false;
+    let qwenBusy = false;
+    let endToEndBusy = false;
+
+    const SAM_PROMPT_PRESETS = {
+      default: ["tool", "industrial tool", "hardware", "hammer", "wrench", "hex key", "allen wrench", "L shaped hex key", "metal tool", "shackle", "sling", "connector", "gauge", "screw", "cleaner"],
+      simple: ["hammer", "sledgehammer", "tool"],
+      hardware: ["tool", "hardware", "hammer", "wrench", "hex key", "allen wrench", "L shaped hex key", "metal tool", "shackle", "connector"]
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const status = (msg) => { $("runStatus").textContent = msg; $("topStatus").textContent = msg || "就绪"; };
+
+    function withCacheBust(url) {
+      if (!url) return "";
+      return url + (url.includes("?") ? "&" : "?") + "t=" + Date.now();
+    }
+
+    function updateRunButtons() {
+      const anyBusy = samBusy || qwenBusy || endToEndBusy;
+      $("runSam").disabled = anyBusy;
+      $("runQwen").disabled = anyBusy;
+      $("runEndToEnd").disabled = anyBusy;
+      $("runSam").textContent = samBusy ? "SAM 运行中..." : "运行 SAM";
+      $("runQwen").textContent = qwenBusy ? "分类中..." : "分类选中候选";
+      $("runEndToEnd").textContent = endToEndBusy ? "端到端识别中..." : "端到端识别";
+    }
+
+    function parsePrompts(value) {
+      return String(value || "")
+        .split(",")
+        .map(x => x.trim())
+        .filter(Boolean)
+        .filter((x, idx, arr) => arr.indexOf(x) === idx);
+    }
+
+    function syncPromptTextarea() {
+      $("samPrompts").value = samPromptItems.join(",");
+    }
+
+    function renderSamPrompts() {
+      syncPromptTextarea();
+      const box = $("samPromptList");
+      box.innerHTML = "";
+      samPromptItems.forEach((prompt, idx) => {
+        const chip = document.createElement("span");
+        chip.className = "prompt-chip";
+        chip.innerHTML = `<span>${escapeHtml(prompt)}</span><button type="button" title="删除">×</button>`;
+        chip.querySelector("button").addEventListener("click", () => {
+          samPromptItems.splice(idx, 1);
+          $("samPromptPreset").value = "custom";
+          renderSamPrompts();
+        });
+        box.appendChild(chip);
+      });
+    }
+
+    function setSamPrompts(items, preset = "custom") {
+      samPromptItems = items.filter(Boolean).filter((x, idx, arr) => arr.indexOf(x) === idx);
+      $("samPromptPreset").value = preset;
+      renderSamPrompts();
+    }
+
+    function addSamPrompt() {
+      const value = $("samPromptAdd").value.trim();
+      if (!value) return;
+      if (!samPromptItems.includes(value)) samPromptItems.push(value);
+      $("samPromptAdd").value = "";
+      $("samPromptPreset").value = "custom";
+      renderSamPrompts();
+    }
+
+    function syncQwenModelPresetFromPath(path) {
+      const value = String(path || "").trim();
+      const preset = Array.from($("qwenModelPreset").options).find(option => option.value === value);
+      $("qwenModelPreset").value = preset ? value : "custom";
+      $("qwenDir").readOnly = $("qwenModelPreset").value !== "custom";
+    }
+
+    function applyQwenModelPreset() {
+      const value = $("qwenModelPreset").value;
+      if (value !== "custom") {
+        $("qwenDir").value = value;
+        $("qwenDir").readOnly = true;
+      } else {
+        $("qwenDir").readOnly = false;
+        $("qwenDir").focus();
+      }
+    }
+
+    async function loadQwenModels() {
+      try {
+        const data = await api("/api/qwen/models");
+        const models = data.models || [];
+        if (!models.length) return;
+        const select = $("qwenModelPreset");
+        const current = $("qwenDir").value || config.qwen_model_dir || select.value;
+        select.innerHTML = models.map(model =>
+          `<option value="${escapeHtml(model.path)}">${escapeHtml(model.label)}</option>`
+        ).join("") + `<option value="custom">自定义路径</option>`;
+        syncQwenModelPresetFromPath(current);
+      } catch (err) {
+        console.warn("Qwen model list failed", err);
+      }
+    }
+
+    function renderCatalogPreview(preview = []) {
+      const tbody = $("catalogPreviewBody");
+      if (!preview.length) {
+        tbody.innerHTML = `<tr><td colspan="3" class="small">未加载目录</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = preview.map(row => `
+        <tr>
+          <td>${escapeHtml(row.row)}</td>
+          <td>${escapeHtml(row.name)}</td>
+          <td>${escapeHtml(row.spec)}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function loadCurrentCatalog() {
+      const data = await api("/api/catalog/current");
+      if (!data.loaded) {
+        catalog = null;
+        $("catalogInfo").textContent = "未自动导入目录";
+        renderCatalogPreview([]);
+        return;
+      }
+      catalog = data;
+      $("catalogPath").value = data.catalog_path || $("catalogPath").value;
+      $("catalogInfo").textContent = `已自动导入：记录 ${data.counts.items} 条，物资名称 ${data.counts.unique_names} 个`;
+      renderCatalogPreview(data.preview || []);
+    }
+
+    function collectConfig() {
+      return {
+        catalog_xlsx: $("catalogPath").value.trim(),
+        image_path: $("imagePath").value.trim(),
+        output_dir: $("outputDir").value.trim(),
+        sheet_name: $("sheetName").value.trim() || "Sheet1",
+        sam3_prompts: samPromptItems.join(","),
+        sam3_threshold: Number($("samThreshold").value || 0.15),
+        sam3_mask_threshold: Number($("samMaskThreshold").value || 0.5),
+        sam3_long_side: Number($("samLongSide").value || 0),
+        min_area_ratio: Number($("minArea").value || 0.005),
+        max_area_ratio: Number($("maxArea").value || 0.85),
+        dedupe_containment: Number($("dedupeContainment").value || 0.98),
+        max_candidates: Number($("maxCandidates").value || 0),
+        qwen_model_dir: $("qwenDir").value.trim(),
+        qwen_backend: $("qwenBackend").value || "transformers",
+        classifier_type: $("classifierType").value,
+        mobileclip_model_dir: $("mobileclipDir").value.trim(),
+        mobileclip_alpha: Number($("mobileclipAlpha").value),
+        siliconflow_model: $("siliconflowModel").value.trim() || "Qwen/Qwen3.6-35B-A3B",
+        siliconflow_base_url: $("siliconflowBaseUrl").value.trim() || "https://api.siliconflow.cn/v1",
+        siliconflow_api_key: $("siliconflowApiKey").value.trim(),
+        qwen_enable_thinking: $("qwenThinking").checked,
+        device: "cuda"
+      };
+    }
+
+    function applyConfig(c) {
+      config = c || {};
+      $("catalogPath").value = config.catalog_xlsx || "";
+      $("imagePath").value = config.image_path || "";
+      $("outputDir").value = config.output_dir || "";
+      $("sheetName").value = config.sheet_name || "Sheet1";
+      const prompts = parsePrompts(config.sam3_prompts || SAM_PROMPT_PRESETS.default.join(","));
+      const presetKey = Object.entries(SAM_PROMPT_PRESETS).find(([, values]) => values.join(",") === prompts.join(","))?.[0] || "custom";
+      setSamPrompts(prompts, presetKey);
+      $("samThreshold").value = config.sam3_threshold ?? 0.15;
+      $("samMaskThreshold").value = config.sam3_mask_threshold ?? 0.5;
+      $("samLongSide").value = config.sam3_long_side ?? 1600;
+      $("minArea").value = config.min_area_ratio ?? 0.005;
+      $("maxArea").value = config.max_area_ratio ?? 0.85;
+      $("dedupeContainment").value = config.dedupe_containment ?? 0.98;
+      $("maxCandidates").value = config.max_candidates ?? 0;
+      $("qwenDir").value = config.qwen_model_dir || "";
+      syncQwenModelPresetFromPath(config.qwen_model_dir || "");
+      $("qwenBackend").value = config.qwen_backend || "transformers";
+      $("classifierType").value = config.classifier_type || "qwen";
+      $("mobileclipDir").value = config.mobileclip_model_dir || "";
+      $("mobileclipAlpha").value = config.mobileclip_alpha ?? 0.5;
+      $("siliconflowModel").value = config.siliconflow_model || "Qwen/Qwen3.6-35B-A3B";
+      $("siliconflowBaseUrl").value = config.siliconflow_base_url || "https://api.siliconflow.cn/v1";
+      $("siliconflowApiKey").value = "";
+      $("siliconflowKeyStatus").textContent = config.siliconflow_api_key_configured ? "configured in memory" : "not configured";
+      $("qwenThinking").checked = config.qwen_enable_thinking !== false;
+    }
+
+    async function api(url, options = {}) {
+      const res = await fetch(url, options);
+      const text = await res.text();
+      let data;
+      try { data = JSON.parse(text); } catch { data = { detail: text }; }
+      if (!res.ok) throw new Error(data.detail || text || res.statusText);
+      return data;
+    }
+
+    async function refreshLogs() {
+      try {
+        const data = await api("/api/logs");
+        const term = $("terminal");
+        const lines = data.lines || [];
+        term.textContent = lines.length ? lines.join("\n") : "等待后端日志...";
+        term.scrollTop = term.scrollHeight;
+      } catch (err) {
+        $("terminal").textContent = "日志读取失败: " + err.message;
+      }
+    }
+
+    async function clearLogs() {
+      await api("/api/logs/clear", {method: "POST"});
+      await refreshLogs();
+    }
+
+    async function loadConfig() {
+      const data = await api("/api/config");
+      applyConfig(data.config);
+      status("就绪");
+    }
+
+    async function saveConfig() {
+      status("保存配置...");
+      const data = await api("/api/config", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({config: collectConfig()})
+      });
+      applyConfig(data.config);
+      status("配置已保存");
+    }
+
+    async function loadCatalog(file = null) {
+      status("加载 Excel 目录...");
+      const form = new FormData();
+      form.append("catalog_path", file ? "" : $("catalogPath").value.trim());
+      form.append("sheet_name", $("sheetName").value.trim() || "Sheet1");
+      if (file) form.append("file", file);
+      catalog = await api("/api/catalog/load", {method: "POST", body: form});
+      $("catalogPath").value = catalog.catalog_path;
+      $("catalogInfo").textContent = `记录 ${catalog.counts.items} 条，物资名称 ${catalog.counts.unique_names} 个`;
+      renderCatalogPreview(catalog.preview || []);
+      status("Excel 已导入");
+    }
+
+    async function loadImage(file = null) {
+      status("加载图片...");
+      const form = new FormData();
+      form.append("image_path", file ? "" : $("imagePath").value.trim());
+      if (file) form.append("file", file);
+      imageInfo = await api("/api/image/load", {method: "POST", body: form});
+      $("imagePath").value = imageInfo.image_path;
+      $("imageInfo").textContent = `${imageInfo.shape.width} x ${imageInfo.shape.height}`;
+      $("mainPreview").src = withCacheBust(imageInfo.image_url);
+      status("图片已加载");
+    }
+
+    async function runSam() {
+      if (samBusy) {
+        status("SAM 正在运行，请等待当前任务结束。");
+        return;
+      }
+      samBusy = true;
+      updateRunButtons();
+      status("运行 SAM 分割，可能需要几十秒...");
+      candidates = [];
+      rows = [];
+      $("candidateCount").textContent = "0 个候选";
+      $("candidateList").innerHTML = "";
+      renderResults();
+      try {
+        const data = await api("/api/sam/run", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({config: collectConfig()})
+        });
+        candidates = data.candidates || [];
+        rows = [];
+        $("mainPreview").src = withCacheBust(data.overlay_url);
+        $("candidateCount").textContent = `${candidates.length} 个候选`;
+        renderCandidates();
+        renderResults();
+        status(`SAM 完成：原始 ${data.raw_sam3_candidates}，保留 ${data.sam3_candidates}，${data.seconds}s`);
+      } catch (err) {
+        status("SAM 运行失败：" + err.message);
+        await refreshLogs();
+      } finally {
+        samBusy = false;
+        updateRunButtons();
+      }
+    }
+
+    function renderCandidates() {
+      const box = $("candidateList");
+      box.innerHTML = "";
+      candidates.forEach((c, idx) => {
+        const div = document.createElement("div");
+        div.className = "candidate";
+        div.innerHTML = `
+          <label class="row" style="margin:0">
+            <input type="checkbox" data-id="${c.instance_id}" checked style="width:auto;flex:0" />
+            <span>#${idx + 1} ${c.prompt} score=${c.sam3_score}</span>
+          </label>
+          <div class="small">bbox=${JSON.stringify(c.bbox)} area=${c.area_ratio}</div>
+          <div class="candidate-media">
+            <div>
+              <div class="small">白底 crop ${escapeHtml(c.asset_error || "")}</div>
+              <img src="${withCacheBust(c.crop_url)}" alt="crop" />
+              ${c.raw_crop_url ? `<details><summary>查看原裁剪</summary><img src="${withCacheBust(c.raw_crop_url)}" alt="raw crop" /></details>` : ""}
+            </div>
+            <div>
+              <div class="small">mask</div>
+              <img src="${withCacheBust(c.mask_url)}" alt="mask" />
+            </div>
+          </div>
+        `;
+        box.appendChild(div);
+      });
+    }
+
+    async function clearWorkspace() {
+      if (samBusy || qwenBusy || endToEndBusy) {
+        status("任务运行中，结束后再清空。");
+        return;
+      }
+      await api("/api/session/clear", {method: "POST"});
+      imageInfo = null;
+      candidates = [];
+      rows = [];
+      $("imageInfo").textContent = "";
+      $("mainPreview").removeAttribute("src");
+      $("candidateCount").textContent = "0 个候选";
+      $("candidateList").innerHTML = "";
+      renderResults();
+      await refreshLogs();
+      status("已清空当前图片、候选和结果。");
+    }
+
+    function selectedCandidateIds() {
+      return Array.from($("candidateList").querySelectorAll("input[type=checkbox]:checked")).map(x => x.dataset.id);
+    }
+
+    async function runQwen() {
+      if (qwenBusy) {
+        status("分类正在运行，请等待当前任务结束。");
+        return;
+      }
+      qwenBusy = true;
+      updateRunButtons();
+      status("运行所选分类器，请稍候...");
+      try {
+        await refreshLogs();
+        const data = await api("/api/classify", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({selected_ids: selectedCandidateIds(), config: collectConfig()})
+        });
+        await refreshLogs();
+        rows = data.rows || [];
+        catalog.names = data.names || catalog.names;
+        catalog.specs_by_name = data.specs_by_name || catalog.specs_by_name;
+        renderResults();
+        status(`分类完成：${rows.length} 条，${data.seconds}s（计数不代表类别已确认）`);
+      } catch (err) {
+        status("Qwen 分类失败：" + err.message);
+        await refreshLogs();
+      } finally {
+        qwenBusy = false;
+        updateRunButtons();
+      }
+    }
+
+    async function runEndToEnd() {
+      if (endToEndBusy) {
+        status("端到端识别正在运行，请等待当前任务结束。");
+        return;
+      }
+      endToEndBusy = true;
+      updateRunButtons();
+      status("运行 Qwen 端到端识别，直接输出 bbox 和物资信息...");
+      candidates = [];
+      rows = [];
+      $("candidateCount").textContent = "0 个候选";
+      $("candidateList").innerHTML = "";
+      renderResults();
+      try {
+        await refreshLogs();
+        const data = await api("/api/qwen/end_to_end", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({config: collectConfig()})
+        });
+        await refreshLogs();
+        rows = data.rows || [];
+        candidates = data.detections || [];
+        if (data.annotation_url) $("mainPreview").src = withCacheBust(data.annotation_url);
+        $("candidateCount").textContent = `${candidates.length} 个端到端候选`;
+        renderCandidates();
+        if (catalog) {
+          catalog.names = data.names || catalog.names;
+          catalog.specs_by_name = data.specs_by_name || catalog.specs_by_name;
+        }
+        renderResults();
+        const parseText = data.parse_error ? `，解析提示：${data.parse_error}` : "";
+        status(`端到端识别完成：${rows.length} 条，${data.seconds}s${parseText}`);
+      } catch (err) {
+        status("端到端识别失败：" + err.message);
+        await refreshLogs();
+      } finally {
+        endToEndBusy = false;
+        updateRunButtons();
+      }
+    }
+
+    function renderResults() {
+      const tbody = $("resultTable").querySelector("tbody");
+      tbody.innerHTML = "";
+      rows.forEach((r, idx) => {
+        const tr = document.createElement("tr");
+        const names = (catalog?.names || []);
+        const nameOptions = names.map(n => `<option value="${escapeHtml(n)}" ${n === r.name ? "selected" : ""}>${escapeHtml(n)}</option>`).join("");
+        tr.innerHTML = `
+          <td><input type="checkbox" class="count" ${r.count_included ? "checked" : ""} /></td>
+          <td><select class="name">${nameOptions}</select></td>
+          <td><select class="spec"></select></td>
+          <td>
+            <select class="status">
+              ${["auto_spec","spec_review_required","name_review_required","invalid_candidate","review_required"].map(s => `<option value="${s}" ${s === r.status ? "selected" : ""}>${s}</option>`).join("")}
+            </select>
+          </td>
+          <td>${r.classifier_type === 'mobileclip2' ? `余弦相似度 ${Number(r.fusion_score).toFixed(4)}<br/>${escapeHtml(r.prototype_source)}<details><summary>Top 5</summary>${escapeHtml(JSON.stringify(r.top5 || [], null, 2))}</details>` : `${r.name_confidence ?? 0}/${r.spec_confidence ?? 0}`}</td>
+          <td class="small">${escapeHtml((r.name_reason || "") + " " + (r.spec_reason || ""))}</td>
+        `;
+        tbody.appendChild(tr);
+        const nameSelect = tr.querySelector(".name");
+        const specSelect = tr.querySelector(".spec");
+        const fillSpecs = () => {
+          const specs = (catalog?.specs_by_name?.[nameSelect.value] || []).map(x => x.spec);
+          specSelect.innerHTML = `<option value=""></option>` + specs.map(s => `<option value="${escapeHtml(s)}" ${s === r.spec ? "selected" : ""}>${escapeHtml(s)}</option>`).join("");
+        };
+        nameSelect.addEventListener("change", fillSpecs);
+        fillSpecs();
+      });
+    }
+
+    function collectRowsFromTable() {
+      const trs = Array.from($("resultTable").querySelector("tbody").querySelectorAll("tr"));
+      return trs.map((tr, idx) => ({
+        ...rows[idx],
+        count_included: tr.querySelector(".count").checked,
+        name: tr.querySelector(".name").value,
+        spec: tr.querySelector(".spec").value,
+        status: tr.querySelector(".status").value
+      }));
+    }
+
+    async function saveResults() {
+      status("保存结果...");
+      rows = collectRowsFromTable();
+      const data = await api("/api/results/save", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({rows, config: collectConfig()})
+      });
+      if (data.annotation_url) $("mainPreview").src = withCacheBust(data.annotation_url);
+      status(`已保存：${data.output_dir}`);
+    }
+
+    async function refreshStatus() {
+      const data = await api("/api/status");
+      status(`${data.status} ${data.last_error || ""}`);
+    }
+
+    function escapeHtml(v) {
+      return String(v ?? "").replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    }
+
+    function setupDrop(dropId, fileId, cb) {
+      const drop = $(dropId);
+      const input = $(fileId);
+      drop.addEventListener("click", () => input.click());
+      input.addEventListener("change", () => input.files[0] && cb(input.files[0]));
+      drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("dragover"); });
+      drop.addEventListener("dragleave", () => drop.classList.remove("dragover"));
+      drop.addEventListener("drop", e => {
+        e.preventDefault();
+        drop.classList.remove("dragover");
+        if (e.dataTransfer.files[0]) cb(e.dataTransfer.files[0]);
+      });
+    }
+
+    $("saveConfig").addEventListener("click", saveConfig);
+    $("loadCatalog").addEventListener("click", () => loadCatalog());
+    $("loadImage").addEventListener("click", () => loadImage());
+    $("runSam").addEventListener("click", runSam);
+    $("buildPrototypes").addEventListener("click", async () => {
+      if (samBusy || qwenBusy || endToEndBusy) return;
+      qwenBusy = true; updateRunButtons();
+      $("prototypeStatus").textContent = "正在构建 / 校验原型…";
+      try {
+        const data = await api('/api/mobileclip/prototypes', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({config:collectConfig()})});
+        $("prototypeStatus").textContent = `原型 ${data.count}，缺参考图 ${data.missing_images}，缓存命中 ${data.cache_hit}`;
+      } catch (e) { $("prototypeStatus").textContent = e.message; }
+      finally { qwenBusy = false; updateRunButtons(); }
+    });
+    $("runQwen").addEventListener("click", runQwen);
+    $("runEndToEnd").addEventListener("click", runEndToEnd);
+    $("saveResults").addEventListener("click", saveResults);
+    $("refreshStatus").addEventListener("click", refreshStatus);
+    $("clearTerminal").addEventListener("click", clearLogs);
+    $("clearWorkspace").addEventListener("click", clearWorkspace);
+    $("qwenModelPreset").addEventListener("change", applyQwenModelPreset);
+    $("qwenDir").addEventListener("input", () => syncQwenModelPresetFromPath($("qwenDir").value));
+    $("samPromptPreset").addEventListener("change", () => {
+      const preset = $("samPromptPreset").value;
+      if (SAM_PROMPT_PRESETS[preset]) setSamPrompts([...SAM_PROMPT_PRESETS[preset]], preset);
+    });
+    $("addSamPrompt").addEventListener("click", addSamPrompt);
+    $("samPromptAdd").addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        addSamPrompt();
+      }
+    });
+    setupDrop("catalogDrop", "catalogFile", loadCatalog);
+    setupDrop("imageDrop", "imageFile", loadImage);
+    refreshLogs();
+    setInterval(refreshLogs, 1000);
+
+    loadQwenModels()
+      .then(loadConfig)
+      .then(loadCurrentCatalog)
+      .catch(err => status("初始化失败：" + err.message));
+  </script>
+</body>
+</html>
