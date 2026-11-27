@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import io
+import math
 import os
 import re
 import sys
@@ -10,6 +12,7 @@ import time
 from collections import deque
 from dataclasses import asdict
 from pathlib import Path
+from zipfile import ZipFile
 from types import SimpleNamespace
 from typing import Any
 from urllib.parse import quote
@@ -18,7 +21,7 @@ import cv2
 import numpy as np
 import uvicorn
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -34,6 +37,7 @@ from run_text_prompt_count import (
     Candidate,
     TextCatalog,
     annotate_images,
+    attach_catalog_candidates,
     build_text_catalog,
     clear_cuda,
     classify_candidates,
@@ -53,6 +57,13 @@ from run_text_prompt_count import (
     QwenTextClassifier,
     SAM3ConceptAdapter,
 )
+from depth_roi import (
+    DepthRoiResult,
+    find_paired_depth_path,
+    infer_location_and_layer,
+    resolve_location_in_directory,
+    scan_batch_directory,
+)
 
 
 configure_runtime_env()
@@ -64,25 +75,29 @@ DEFAULT_OUTPUT_DIR = repo_root() / "outputs" / "webui_runs"
 
 
 DEFAULT_CONFIG: dict[str, Any] = {
-    "catalog_xlsx": str(repo_root() / "data" / "inventory_dataset" / "catalogs" / "密集库物资种类管理(2)_Qwen视觉描述.xlsx"),
-    "image_path": str(repo_root() / "test" / "1.jpeg"),
-    "output_dir": str(DEFAULT_OUTPUT_DIR),
-    "sheet_name": "Sheet1",
-    "sam3_model_dir": str(repo_root() / "models" / "sam3" / "facebook_sam3"),
-    "sam3_prompts": "tool,industrial tool,hardware,hammer,wrench,hex key,allen wrench,L shaped hex key,metal tool,shackle,sling,connector,gauge,screw,cleaner",
+    "catalog_xlsx": "data/密集库1-8库.xlsx",
+    "image_path": "test/2026-11-11-2_相机/2.1.1.png",
+    "output_dir": "outputs/webui_runs",
+    "sheet_name": "Sheet2",
+    "sam3_model_dir": "models/sam3/facebook_sam3",
+    "sam3_prompts": "equipment,package",
     "sam3_threshold": 0.15,
     "sam3_mask_threshold": 0.5,
     "sam3_long_side": 1600,
-    "min_area_ratio": 0.005,
+    "min_area_ratio": 0.002,
     "max_area_ratio": 0.85,
     "dedupe_iou": 0.80,
     "dedupe_containment": 0.98,
-    "qwen_model_dir": str(repo_root() / "models" / "qwen" / "Qwen3.5-4B"),
+    "qwen_model_dir": "models/qwen/Qwen3-VL-2B-Instruct",
     "qwen_backend": "transformers",
-    "classifier_type": "qwen",
-    "mobileclip_model_dir": str(repo_root() / "models/mobileclip2/MobileCLIP2-S4"),
-    "mobileclip_cache_dir": str(repo_root() / ".cache/mobileclip2"),
+    "classifier_type": "mobileclip2",
+    "mobileclip_model_dir": "models/mobileclip2/MobileCLIP2-S4",
+    "mobileclip_cache_dir": ".cache/mobileclip2",
     "mobileclip_alpha": 0.5,
+    "label_sheet_xlsx": "data/labeling_sheet.xlsx",
+    "label_crops_dir": "data/label_crops_white",
+    "mobileclip_low_conf_threshold": 0.75,
+    "mobileclip_location_boost": 0.05,
     "siliconflow_base_url": "https://api.siliconflow.cn/v1",
     "siliconflow_model": "Qwen/Qwen3.6-35B-A3B",
     "qwen_enable_thinking": False,
@@ -94,6 +109,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "spec_confidence_threshold": 0.65,
     "device": "cuda",
     "max_candidates": 0,
+    "use_depth_roi": True,
+    "depth_path": "",
+    "location_hint": "",
+    "batch_dir": "data/2026-11-11-2",
+    "change_before_dir": "test/2026-11-18-1_相机",
+    "change_after_dir": "test/2026-11-18-2_相机",
     "preload_qwen_on_startup": False,
     "preload_sam_on_startup": False,
 }
@@ -105,6 +126,8 @@ class SessionState:
         self.catalog: TextCatalog | None = None
         self.catalog_path: Path | None = None
         self.image_path: Path | None = None
+        self.depth_path: Path | None = None
+        self.sam_image_signature: tuple[str, int, int] | None = None
         self.output_dir: Path | None = None
         self.candidates: list[Candidate] = []
         self.rows: list[dict[str, Any]] = []
@@ -121,6 +144,7 @@ class SessionState:
         self.sam3_lock = threading.Lock()
         self.sam_run_lock = threading.Lock()
         self.qwen_run_lock = self.sam_run_lock  # One atomic GPU operation gate.
+        self.allowed_roots: set[Path] = set()
 
 
 SESSION = SessionState()
@@ -158,16 +182,61 @@ class EndToEndPayload(BaseModel):
     config: dict[str, Any] | None = None
 
 
+class InventoryPresencePayload(BaseModel):
+    inventory: dict[str, Any]
+    threshold: float = 0.25
+    config: dict[str, Any] | None = None
+
+
 class SavePayload(BaseModel):
     rows: list[dict[str, Any]]
     config: dict[str, Any] | None = None
+
+
+class BatchScanPayload(BaseModel):
+    batch_dir: str
+
+
+class PhotoChangeResolvePayload(BaseModel):
+    location: str
+    before_dir: str = ""
+    after_dir: str = ""
+    use_depth_roi: bool = True
+
+
+PATH_KEYS = ("catalog_xlsx", "image_path", "depth_path", "output_dir", "sam3_model_dir",
+             "qwen_model_dir", "mobileclip_model_dir", "mobileclip_cache_dir",
+             "label_sheet_xlsx", "label_crops_dir")
+
+
+def project_path(value: str | Path) -> Path:
+    path = Path(value)
+    return path if path.is_absolute() else repo_root() / path
+
+
+def image_signature(path: Path) -> tuple[str, int, int]:
+    resolved = path.resolve()
+    stat = resolved.stat()
+    return str(resolved), stat.st_size, stat.st_mtime_ns
+
+
+def portable_path(value: str | Path) -> str:
+    path = Path(value)
+    if not path.is_absolute():
+        return path.as_posix()
+    try:
+        return path.resolve().relative_to(repo_root().resolve()).as_posix()
+    except ValueError:
+        return str(path)
 
 
 def load_config() -> dict[str, Any]:
     if CONFIG_PATH.exists():
         try:
             saved = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-            return {**DEFAULT_CONFIG, **saved}
+            merged = {**DEFAULT_CONFIG, **saved}
+            return {key: portable_path(value) if key in PATH_KEYS and value else value
+                    for key, value in merged.items()}
         except Exception:
             return dict(DEFAULT_CONFIG)
     return dict(DEFAULT_CONFIG)
@@ -187,6 +256,9 @@ def save_config(config: dict[str, Any]) -> dict[str, Any]:
     if api_key:
         os.environ["SILICONFLOW_API_KEY"] = api_key
     merged = {**DEFAULT_CONFIG, **incoming}
+    for key in PATH_KEYS:
+        if merged.get(key):
+            merged[key] = portable_path(merged[key])
     os.environ["SILICONFLOW_BASE_URL"] = str(merged["siliconflow_base_url"]).strip().rstrip("/")
     os.environ["SILICONFLOW_MODEL"] = str(merged["siliconflow_model"]).strip()
     CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -200,7 +272,7 @@ def load_catalog_from_config(config: dict[str, Any]) -> TextCatalog | None:
     if not path_value:
         log_event("Default catalog skipped: catalog_xlsx is empty.")
         return None
-    path = Path(path_value)
+    path = project_path(path_value)
     sheet_name = str(config.get("sheet_name") or "Sheet1")
     try:
         catalog = build_text_catalog(path, sheet_name)
@@ -210,7 +282,7 @@ def load_catalog_from_config(config: dict[str, Any]) -> TextCatalog | None:
         return None
     SESSION.catalog = catalog
     SESSION.catalog_path = path
-    SESSION.config = {**SESSION.config, "catalog_xlsx": str(path), "sheet_name": sheet_name}
+    SESSION.config = {**SESSION.config, "catalog_xlsx": portable_path(path), "sheet_name": sheet_name}
     try:
         save_text_catalog(catalog, current_output_dir() / "text_catalog.json")
     except Exception as exc:
@@ -235,15 +307,15 @@ def write_upload(file: UploadFile, subdir: str) -> Path:
 def artifact_url(path: Path | str | None, version: str | int | None = None) -> str:
     if not path:
         return ""
-    url = f"/api/artifact?path={quote(str(path))}"
+    url = f"/api/artifact?path={quote(portable_path(path))}"
     if version is not None:
         url += f"&v={quote(str(version))}"
     return url
 
 
 def ensure_artifact_path(path_value: str) -> Path:
-    path = Path(path_value).resolve()
-    roots = [repo_root().resolve(), UPLOAD_DIR.resolve()]
+    path = project_path(path_value).resolve()
+    roots = [repo_root().resolve(), UPLOAD_DIR.resolve(), *SESSION.allowed_roots]
     if not any(path == root or root in path.parents for root in roots):
         raise HTTPException(status_code=403, detail="Path is outside allowed workspace roots")
     if not path.exists():
@@ -263,12 +335,19 @@ def args_from_config(config: dict[str, Any], output_dir: Path) -> SimpleNamespac
     siliconflow_model = str(merged.get("siliconflow_model", DEFAULT_CONFIG["siliconflow_model"])).strip()
     os.environ["SILICONFLOW_BASE_URL"] = siliconflow_base_url
     os.environ["SILICONFLOW_MODEL"] = siliconflow_model
+    label_sheet_val = str(merged.get("label_sheet_xlsx", DEFAULT_CONFIG["label_sheet_xlsx"]) or "").strip()
+    label_crops_val = str(merged.get("label_crops_dir", DEFAULT_CONFIG["label_crops_dir"]) or "").strip()
     return SimpleNamespace(
-        classifier_type=str(merged.get("classifier_type", "qwen")),
-        mobileclip_model_dir=Path(merged.get("mobileclip_model_dir", DEFAULT_CONFIG["mobileclip_model_dir"])),
-        mobileclip_cache_dir=Path(merged.get("mobileclip_cache_dir", DEFAULT_CONFIG["mobileclip_cache_dir"])),
+        classifier_type=str(merged.get("classifier_type", DEFAULT_CONFIG["classifier_type"])),
+        mobileclip_model_dir=project_path(merged.get("mobileclip_model_dir", DEFAULT_CONFIG["mobileclip_model_dir"])),
+        mobileclip_cache_dir=project_path(merged.get("mobileclip_cache_dir", DEFAULT_CONFIG["mobileclip_cache_dir"])),
         mobileclip_alpha=alpha,
-        sam3_model_dir=Path(merged["sam3_model_dir"]),
+        label_sheet_xlsx=project_path(label_sheet_val) if label_sheet_val else None,
+        label_crops_dir=project_path(label_crops_val) if label_crops_val else None,
+        mobileclip_low_conf_threshold=float(merged.get("mobileclip_low_conf_threshold", DEFAULT_CONFIG["mobileclip_low_conf_threshold"])),
+        mobileclip_location_boost=float(merged.get("mobileclip_location_boost", DEFAULT_CONFIG["mobileclip_location_boost"])),
+        location_hint=str(merged.get("location_hint") or "").strip(),
+        sam3_model_dir=project_path(merged["sam3_model_dir"]),
         sam3_prompts=str(merged["sam3_prompts"]),
         sam3_threshold=float(merged["sam3_threshold"]),
         sam3_mask_threshold=float(merged["sam3_mask_threshold"]),
@@ -280,7 +359,7 @@ def args_from_config(config: dict[str, Any], output_dir: Path) -> SimpleNamespac
         max_candidates=int(merged.get("max_candidates", 0)),
         preload_qwen_on_startup=bool(merged.get("preload_qwen_on_startup", True)),
         preload_sam_on_startup=bool(merged.get("preload_sam_on_startup", True)),
-        qwen_model_dir=Path(merged["qwen_model_dir"]),
+        qwen_model_dir=project_path(merged["qwen_model_dir"]),
         qwen_backend=str(merged.get("qwen_backend", "transformers")),
         siliconflow_base_url=siliconflow_base_url,
         siliconflow_model=siliconflow_model,
@@ -293,6 +372,13 @@ def args_from_config(config: dict[str, Any], output_dir: Path) -> SimpleNamespac
         name_confidence_threshold=float(merged["name_confidence_threshold"]),
         spec_confidence_threshold=float(merged["spec_confidence_threshold"]),
         device=str(merged["device"]),
+        use_depth_roi=bool(merged.get("use_depth_roi", True)),
+        depth_image=(
+            project_path(merged["depth_path"])
+            if bool(merged.get("use_depth_roi", True)) and str(merged.get("depth_path") or "").strip()
+            else (SESSION.depth_path if bool(merged.get("use_depth_roi", True)) else None)
+        ),
+        location=str(merged.get("location_hint") or "").strip(),
         output_dir=output_dir,
     )
 
@@ -475,7 +561,7 @@ def start_model_preload(config: dict[str, Any] | None = None, force: bool = Fals
 
 def current_output_dir(config: dict[str, Any] | None = None) -> Path:
     merged = {**SESSION.config, **(config or {})}
-    out = Path(merged.get("output_dir") or DEFAULT_OUTPUT_DIR)
+    out = project_path(merged.get("output_dir") or DEFAULT_OUTPUT_DIR)
     out.mkdir(parents=True, exist_ok=True)
     return out
 
@@ -489,8 +575,8 @@ def candidate_to_json(cand: Candidate) -> dict[str, Any]:
         "sam3_score": round(cand.sam3_score, 4),
         "area_ratio": round(cand.area_ratio, 5),
         "bbox": [int(v) for v in cand.bbox],
-        "crop_path": str(cand.crop_path or ""),
-        "mask_path": str(cand.mask_path or ""),
+        "crop_path": portable_path(cand.crop_path) if cand.crop_path else "",
+        "mask_path": portable_path(cand.mask_path) if cand.mask_path else "",
         "crop_url": artifact_url(cand.crop_path, version),
         "raw_crop_url": artifact_url(cand.raw_crop_path, version),
         "asset_error": cand.asset_error,
@@ -508,6 +594,9 @@ def catalog_to_json(catalog: TextCatalog) -> dict[str, Any]:
                 "spec_tokens": item.spec_tokens,
                 "item_type": item.item_type,
                 "row": item.row,
+                "location": item.location,
+                "inventory_quantity": item.inventory_quantity,
+                "photo_cells": item.photo_cells,
             }
             for item in items
         ]
@@ -522,21 +611,36 @@ def catalog_to_json(catalog: TextCatalog) -> dict[str, Any]:
     }
 
 
-def catalog_preview(catalog: TextCatalog, limit: int = 30) -> list[dict[str, Any]]:
+def catalog_preview(catalog: TextCatalog, limit: int = 2000) -> list[dict[str, Any]]:
     return [
         {
             "row": item.row,
             "name": item.name,
             "spec": item.spec,
             "item_type": item.item_type,
+            "location": item.location,
+            "inventory_quantity": item.inventory_quantity,
+            "photo_cells": item.photo_cells,
         }
         for item in catalog.items[:limit]
     ]
 
 
-def draw_sam_overlay(image_path: Path, candidates: list[Candidate], output_dir: Path) -> Path:
+def draw_sam_overlay(
+    image_path: Path,
+    candidates: list[Candidate],
+    output_dir: Path,
+    roi_result: DepthRoiResult | None = None,
+) -> Path:
     image = read_image(image_path)
     canvas = image.copy()
+    if roi_result is not None and roi_result.roi_mask.shape[:2] == canvas.shape[:2]:
+        fg_keep = (roi_result.roi_mask > 0)[:, :, None]
+        canvas = (canvas.astype(np.float32) * (0.32 + 0.68 * fg_keep)).astype(np.uint8)
+        wx1, wy1, wx2, wy2 = roi_result.bay_window
+        cv2.rectangle(canvas, (wx1, wy1), (wx2, wy2), (255, 255, 0), 2)
+        contours, _ = cv2.findContours(roi_result.roi_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        cv2.drawContours(canvas, contours, -1, (0, 255, 255), 3)
     colors = [(0, 180, 255), (0, 255, 0), (255, 0, 255), (0, 128, 255), (255, 128, 0)]
     for idx, cand in enumerate(candidates):
         color = colors[idx % len(colors)]
@@ -724,8 +828,8 @@ def normalize_end2end_rows(
             crop_file = output_dir / "crops" / f"end2end_{run_id}_{idx:04d}.jpg"
             write_image(mask_file, mask)
             write_image(crop_file, crop)
-            mask_path = str(mask_file)
-            crop_path = str(crop_file)
+            mask_path = portable_path(mask_file)
+            crop_path = portable_path(crop_file)
             color = (0, 180, 255) if valid else (80, 80, 80)
             overlay = annotated.copy()
             overlay[y1:y2, x1:x2] = color
@@ -856,12 +960,14 @@ def api_qwen_models() -> dict[str, Any]:
                 continue
             if not (path / "config.json").exists():
                 continue
-            models.append({"label": path.name, "path": str(path)})
+            models.append({"label": path.name, "path": portable_path(path)})
     return {"models": models}
 
 
 @app.post("/api/config")
 def api_save_config(payload: ConfigPayload) -> dict[str, Any]:
+    if SESSION.sam_run_lock.locked():
+        raise HTTPException(409, "任务运行中，请等待结束后再保存配置")
     config = save_config(payload.config)
     log_event(f"Config saved. qwen_backend={config.get('qwen_backend')}, output_dir={config.get('output_dir')}")
     load_catalog_from_config(config)
@@ -875,19 +981,21 @@ async def api_catalog_load(
     file: UploadFile | None = File(None),
 ) -> dict[str, Any]:
     try:
+        if SESSION.sam_run_lock.locked():
+            raise HTTPException(409, "任务运行中，请等待结束后再导入目录")
         if file and file.filename:
             path = write_upload(file, "catalogs")
         elif catalog_path.strip():
-            path = Path(catalog_path.strip())
+            path = project_path(catalog_path.strip())
         else:
             raise HTTPException(status_code=400, detail="Provide catalog file or catalog_path")
         catalog = build_text_catalog(path, sheet_name)
         SESSION.catalog = catalog
         SESSION.catalog_path = path
-        SESSION.config = {**SESSION.config, "catalog_xlsx": str(path), "sheet_name": sheet_name}
+        SESSION.config = {**SESSION.config, "catalog_xlsx": portable_path(path), "sheet_name": sheet_name}
         save_text_catalog(catalog, current_output_dir() / "text_catalog.json")
         log_event(f"Catalog loaded: {path} items={len(catalog.items)} unique_names={len(catalog.names)}")
-        return {"catalog_path": str(path), "preview": catalog_preview(catalog), **catalog_to_json(catalog)}
+        return {"catalog_path": portable_path(path), "preview": catalog_preview(catalog), **catalog_to_json(catalog)}
     except HTTPException:
         raise
     except Exception as exc:
@@ -902,31 +1010,109 @@ def api_catalog_current() -> dict[str, Any]:
         return {"loaded": False, "catalog_path": str(SESSION.catalog_path or ""), "preview": []}
     return {
         "loaded": True,
-        "catalog_path": str(SESSION.catalog_path or ""),
+        "catalog_path": portable_path(SESSION.catalog_path) if SESSION.catalog_path else "",
         "preview": catalog_preview(SESSION.catalog),
         **catalog_to_json(SESSION.catalog),
     }
+
+
+@app.get("/api/mock-inventory")
+def api_mock_inventory(location: str) -> dict[str, Any]:
+    """Local simulation only: the real backend contract is not yet connected."""
+    if SESSION.catalog is None:
+        raise HTTPException(400, "请先导入盘库目录")
+    from backend_presence_test import mock_inventory_for_location
+    try:
+        if SESSION.catalog.source_path and SESSION.catalog.source_signature:
+            stat = Path(SESSION.catalog.source_path).stat()
+            if (stat.st_size, stat.st_mtime_ns) != tuple(SESSION.catalog.source_signature):
+                raise ValueError("目录表格已变化，请重新导入目录。")
+        inventory = mock_inventory_for_location(SESSION.catalog, location)
+    except (ValueError, OSError) as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"source": "local_mock", "notice": "模拟后端清单，尚未连接真实库存系统。", **inventory}
+
+
+@app.get("/api/catalog/photo/{cell}")
+def api_catalog_photo(cell: str) -> StreamingResponse:
+    catalog = SESSION.catalog
+    if not catalog or cell not in catalog.image_map or not re.fullmatch(r"[A-Z]+[1-9][0-9]*", cell):
+        raise HTTPException(status_code=404, detail="Catalog photo not found")
+    member = catalog.image_map[cell]
+    try:
+        stat = Path(catalog.source_path).stat()
+        if catalog.source_signature != (stat.st_size, stat.st_mtime_ns):
+            raise HTTPException(status_code=409, detail="Workbook changed; reload catalog before viewing photos")
+        with ZipFile(catalog.source_path) as archive:
+            data = archive.read(member)
+    except (OSError, KeyError, ValueError) as exc:
+        raise HTTPException(status_code=404, detail="Catalog photo is unavailable") from exc
+    suffix = Path(member).suffix.lower()
+    media_type = {".png": "image/png", ".jpeg": "image/jpeg", ".jpg": "image/jpeg"}.get(suffix)
+    if not media_type:
+        raise HTTPException(status_code=415, detail="Unsupported catalog image type")
+    return StreamingResponse(io.BytesIO(data), media_type=media_type)
 
 
 @app.post("/api/image/load")
 async def api_image_load(
     image_path: str = Form(""),
     file: UploadFile | None = File(None),
+    depth_path: str = Form(""),
+    depth_file: UploadFile | None = File(None),
+    use_depth_roi: str = Form("true"),
 ) -> dict[str, Any]:
     try:
-        if file and file.filename:
+        if SESSION.sam_run_lock.locked():
+            raise HTTPException(409, "任务运行中，请等待结束后再加载图片")
+        if file and getattr(file, "filename", None):
             path = write_upload(file, "images")
-        elif image_path.strip():
-            path = Path(image_path.strip())
+        elif isinstance(image_path, str) and image_path.strip():
+            path = project_path(image_path.strip())
         else:
             raise HTTPException(status_code=400, detail="Provide image file or image_path")
         image = read_image(path)
+        raw_depth_flag = use_depth_roi if isinstance(use_depth_roi, (str, bool)) else SESSION.config.get("use_depth_roi", True)
+        if isinstance(raw_depth_flag, bool):
+            depth_enabled = raw_depth_flag
+        else:
+            depth_enabled = str(raw_depth_flag).strip().lower() not in ("false", "0", "no", "off")
+        explicit_depth: Path | None = None
+        if depth_enabled:
+            if depth_file and getattr(depth_file, "filename", None):
+                explicit_depth = write_upload(depth_file, "depths")
+            elif isinstance(depth_path, str) and depth_path.strip():
+                explicit_depth = project_path(depth_path.strip())
+            paired_depth = find_paired_depth_path(path, explicit_depth)
+        else:
+            paired_depth = None
+        loc_norm, layer_num = infer_location_and_layer(path)
+        SESSION.allowed_roots.add(path.parent.resolve())
         SESSION.image_path = path
-        SESSION.config = {**SESSION.config, "image_path": str(path)}
-        log_event(f"Image loaded: {path} shape={image.shape[1]}x{image.shape[0]}")
+        SESSION.depth_path = paired_depth
+        SESSION.sam_image_signature = None
+        SESSION.candidates = []
+        SESSION.rows = []
+        SESSION.config = {
+            **SESSION.config,
+            "image_path": portable_path(path),
+            "depth_path": portable_path(explicit_depth) if explicit_depth else "",
+            "use_depth_roi": depth_enabled,
+        }
+        log_event(
+            f"Image loaded: {path} shape={image.shape[1]}x{image.shape[0]} "
+            f"location={loc_norm or '-'} layer={layer_num or '-'} depth={paired_depth or '-'} "
+            f"use_depth_roi={depth_enabled}"
+        )
         return {
-            "image_path": str(path),
+            "image_path": portable_path(path),
             "image_url": artifact_url(path),
+            "depth_path": portable_path(paired_depth) if paired_depth else "",
+            "depth_available": paired_depth is not None,
+            "depth_explicit": explicit_depth is not None,
+            "use_depth_roi": depth_enabled,
+            "location": loc_norm,
+            "layer": layer_num,
             "shape": {"height": int(image.shape[0]), "width": int(image.shape[1])},
         }
     except HTTPException:
@@ -948,6 +1134,11 @@ def api_sam_run(payload: SamRunPayload) -> dict[str, Any]:
     try:
         if SESSION.image_path is None:
             raise HTTPException(status_code=400, detail="Load an image first")
+        sam_image = SESSION.image_path
+        original_signature = image_signature(sam_image)
+        SESSION.sam_image_signature = None
+        SESSION.candidates = []
+        SESSION.rows = []
         output_dir = current_output_dir(payload.config)
         for name in ("annotations", "crops", "masks"):
             (output_dir / name).mkdir(parents=True, exist_ok=True)
@@ -957,15 +1148,20 @@ def api_sam_run(payload: SamRunPayload) -> dict[str, Any]:
         release_cached_models()
         log_event(
             f"SAM started: image={SESSION.image_path}, prompts={args.sam3_prompts}, "
-            f"threshold={args.sam3_threshold}, long_side={args.sam3_long_side}"
+            f"threshold={args.sam3_threshold}, long_side={args.sam3_long_side}, use_depth_roi={args.use_depth_roi}"
         )
         start = time.time()
-        candidates, stats = collect_sam3_candidates(args, [SESSION.image_path])
+        candidates, stats = collect_sam3_candidates(args, [sam_image])
         log_event(f"SAM raw candidates={stats.get('raw_sam3_candidates')} kept={stats.get('sam3_candidates')}")
         write_candidate_assets(candidates, output_dir)
         log_event(f"SAM assets written: crops/masks in {output_dir}")
-        overlay = draw_sam_overlay(SESSION.image_path, candidates, output_dir)
+        if SESSION.image_path != sam_image or image_signature(sam_image) != original_signature:
+            raise HTTPException(409, "图片在分割期间发生变化，请重新加载并分割")
+        roi_map = getattr(args, "depth_roi_map", {}) or {}
+        roi_result = roi_map.get(str(sam_image.resolve()))
+        overlay = draw_sam_overlay(sam_image, candidates, output_dir, roi_result=roi_result)
         SESSION.candidates = candidates
+        SESSION.sam_image_signature = original_signature
         SESSION.rows = []
         SESSION.output_dir = output_dir
         SESSION.status = "idle"
@@ -998,9 +1194,269 @@ def release_cached_models():
     clear_cuda()
 
 
+@app.get('/api/photo-change/presets')
+def photo_change_presets():
+    from photo_change import depth_only_presets, presets
+    return {'locations': presets(), 'depth_locations': depth_only_presets()}
+
+
+def photo_change_public(result):
+    from photo_change import RECORDS
+    folder = RECORDS / result['id']
+    urls = {name: artifact_url(folder / filename) for name, filename in result.get('files', {}).items()
+            if name in ('before', 'after', 'aligned', 'annotation', 'correspond_before', 'correspond_after', 'depth_roi_mask')}
+    if 'aligned' not in urls and (folder / 'aligned.png').is_file():
+        urls['aligned'] = artifact_url(folder / 'aligned.png')
+    output={**result, 'urls': urls}
+    if isinstance(result.get('candidates'),dict):
+        output['candidates']={}
+        for side in ('before','after'):
+            output['candidates'][side]=[]
+            for item in result['candidates'].get(side,[]):
+                safe=dict(item)
+                for field in ('crop','mask'):
+                    filename=item.get(field,'')
+                    if re.fullmatch(r'(?:before|after)_\d{4}_(?:crop|mask)\.png',filename) and (folder/filename).is_file():
+                        safe[field+'_url']=artifact_url(folder/filename)
+                output['candidates'][side].append(safe)
+    return output
+
+
+@app.get('/api/photo-change/history')
+def photo_change_history(location: str):
+    from photo_change import RECORDS, all_presets_with_depth
+    if location not in all_presets_with_depth(): raise HTTPException(400, '库位没有预设')
+    found = []
+    if RECORDS.exists():
+        for path in sorted(RECORDS.glob('*/result.json'), reverse=True):
+            try:
+                result = json.loads(path.read_text(encoding='utf-8'))
+                if result.get('location') == location and result.get('id') == path.parent.name:
+                    found.append(photo_change_public(result))
+            except (OSError, ValueError):
+                continue
+    return {'records': found}
+
+
+@app.get('/api/photo-change/history/{record_id}')
+def photo_change_record(record_id: str):
+    from photo_change import RECORDS
+    if not re.fullmatch(r'\d{8}_\d{6}_[0-9a-f]{12}', record_id): raise HTTPException(404, '记录不存在')
+    path = RECORDS / record_id / 'result.json'
+    if not path.is_file(): raise HTTPException(404, '记录不存在')
+    result = json.loads(path.read_text(encoding='utf-8'))
+    if result.get('id') != record_id: raise HTTPException(400, '记录无效')
+    return photo_change_public(result)
+
+
+@app.post("/api/batch/scan")
+def api_batch_scan(payload: BatchScanPayload) -> dict[str, Any]:
+    raw_dir = str(payload.batch_dir or "").strip()
+    if not raw_dir:
+        raise HTTPException(status_code=400, detail="请提供批次目录路径")
+    dir_path = project_path(raw_dir)
+    if not dir_path.is_dir():
+        raise HTTPException(status_code=400, detail=f"目录不存在：{dir_path}")
+    resolved_dir = dir_path.resolve()
+    SESSION.allowed_roots.add(resolved_dir)
+    SESSION.config = {**SESSION.config, "batch_dir": raw_dir}
+    items = scan_batch_directory(dir_path)
+    return {
+        "batch_dir": raw_dir,
+        "resolved_dir": str(resolved_dir),
+        "count": len(items),
+        "depth_count": sum(1 for x in items if x["has_depth"]),
+        "locations": [
+            {
+                "location": x["location"],
+                "layer": x["layer"],
+                "rgb_path": portable_path(x["rgb_path"]),
+                "depth_path": portable_path(x["depth_path"]) if x["depth_path"] else "",
+                "has_depth": x["has_depth"],
+            }
+            for x in items
+        ],
+    }
+
+
+@app.post("/api/photo-change/resolve-dirs")
+def api_photo_change_resolve_dirs(payload: PhotoChangeResolvePayload) -> dict[str, Any]:
+    from photo_change import all_presets_with_depth
+    location = str(payload.location or "").strip()
+    if location not in all_presets_with_depth():
+        raise HTTPException(status_code=400, detail=f"库位没有预设：{location}")
+
+    def _resolve_side(raw_dir: str) -> dict[str, Any]:
+        text = str(raw_dir or "").strip()
+        if not text:
+            return {"found": False, "error": "未填写目录路径"}
+        d = project_path(text)
+        if not d.is_dir():
+            return {"found": False, "error": f"目录不存在：{d}"}
+        SESSION.allowed_roots.add(d.resolve())
+        rgb_p, dep_p = resolve_location_in_directory(d, location)
+        if rgb_p is None:
+            return {"found": False, "error": f"目录中未找到库位 {location} 的图片"}
+        SESSION.allowed_roots.add(rgb_p.parent.resolve())
+        dep_active = bool(payload.use_depth_roi and dep_p is not None)
+        return {
+            "found": True,
+            "rgb_path": portable_path(rgb_p),
+            "rgb_name": rgb_p.name,
+            "image_url": artifact_url(rgb_p, int(time.time() * 1000)),
+            "depth_path": portable_path(dep_p) if dep_active else "",
+            "depth_name": dep_p.name if dep_active else "",
+            "has_depth": dep_active,
+        }
+
+    return {
+        "location": location,
+        "before": _resolve_side(payload.before_dir),
+        "after": _resolve_side(payload.after_dir),
+    }
+
+
+@app.post('/api/photo-change/compare')
+def photo_change_compare(location: str = Form(...), confirmed: bool = Form(False),
+                         before_file: UploadFile | None = File(None), after_file: UploadFile | None = File(None),
+                         before_path: str = Form(""), after_path: str = Form(""),
+                         before_depth_file: UploadFile | None = File(None),
+                         after_depth_file: UploadFile | None = File(None),
+                         before_depth_path: str = Form(""), after_depth_path: str = Form(""),
+                         parameters: str = Form(...), config: str = Form('{}')):
+    from photo_change import run
+    if not confirmed: raise HTTPException(400, '请确认同一库位、固定机位及预览框')
+    if not SESSION.sam_run_lock.acquire(blocking=False): raise HTTPException(409, '其他模型任务正在运行')
+    try:
+        params = json.loads(parameters)
+        args = args_from_config(json.loads(config), DEFAULT_OUTPUT_DIR)
+        args.log_callback = log_event
+        release_cached_models()
+        SESSION.status = 'running_photo_change'
+        max_bytes = 30 * 1024 * 1024 + 1
+
+        def _read_rgb_bytes(up: UploadFile | None, path_str: str, label: str) -> tuple[bytes, Path | None]:
+            if up is not None and getattr(up, 'filename', None):
+                return up.file.read(max_bytes), None
+            if isinstance(path_str, str) and path_str.strip():
+                p = project_path(path_str.strip())
+                if not p.is_file():
+                    raise HTTPException(400, f'{label}图片不存在：{p}')
+                return p.read_bytes(), p
+            raise HTTPException(400, f'请提供{label}图片')
+
+        def _read_depth_bytes(up: UploadFile | None, dep_str: str, rgb_p: Path | None) -> bytes | None:
+            if not bool(params.get('use_depth_roi', True)):
+                return None
+            if up is not None and getattr(up, 'filename', None):
+                return up.file.read(max_bytes)
+            if isinstance(dep_str, str) and dep_str.strip():
+                dp = project_path(dep_str.strip())
+                if dp.is_file():
+                    return dp.read_bytes()
+            if rgb_p is not None:
+                paired = find_paired_depth_path(rgb_p)
+                if paired is not None and paired.is_file():
+                    return paired.read_bytes()
+            return None
+
+        before_bytes, before_rgb_path = _read_rgb_bytes(before_file, before_path, '上次盘库')
+        after_bytes, after_rgb_path = _read_rgb_bytes(after_file, after_path, '最新采集')
+        before_dep_bytes = _read_depth_bytes(before_depth_file, before_depth_path, before_rgb_path)
+        after_dep_bytes = _read_depth_bytes(after_depth_file, after_depth_path, after_rgb_path)
+        result = run(
+            location,
+            before_bytes,
+            after_bytes,
+            params,
+            args,
+            log_event,
+            before_depth_data=before_dep_bytes,
+            after_depth_data=after_dep_bytes,
+        )
+        return photo_change_public(result)
+    except (ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(400, str(exc)) from exc
+    finally:
+        clear_cuda()
+        SESSION.status = 'idle'
+        SESSION.sam_run_lock.release()
+
+
 @app.post("/api/classify")
 def api_classify(payload: QwenPayload) -> dict[str, Any]:
     return classify_request(payload, legacy=False)
+
+
+@app.post("/api/mock-inventory/match")
+def api_match_mock_inventory(payload: InventoryPresencePayload) -> dict[str, Any]:
+    """Compare every SAM crop with each supplied name, without calling a backend."""
+    if not SESSION.sam_run_lock.acquire(blocking=False):
+        raise HTTPException(409, "其他模型任务正在运行，请稍后重试")
+    engine = None
+    try:
+        from backend_presence_test import backend_items, match_each_item, verify_image_location
+        if SESSION.catalog is None or SESSION.image_path is None:
+            raise HTTPException(400, "请先导入目录并加载图片")
+        location = payload.inventory.get("location")
+        if not isinstance(location, str) or not location.strip():
+            raise HTTPException(400, "模拟清单必须包含非空 location")
+        location = location.strip()
+        if not math.isfinite(payload.threshold) or not -1 <= payload.threshold <= 1:
+            raise HTTPException(400, "余弦相似度阈值须在 -1 到 1 之间")
+        try:
+            items = backend_items(payload.inventory)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        if not items:
+            raise HTTPException(400, "模拟清单为空，请至少提供一个物资名称")
+        if not SESSION.candidates or SESSION.sam_image_signature is None:
+            raise HTTPException(400, "请先对当前图片运行 SAM 分割")
+        try:
+            if image_signature(SESSION.image_path) != SESSION.sam_image_signature:
+                raise ValueError("当前图片已变化，请重新加载并运行 SAM 分割")
+            if any(c.image_path.resolve() != SESSION.image_path.resolve() for c in SESSION.candidates):
+                raise ValueError("分割候选不属于当前图片，请重新运行 SAM")
+            provenance = verify_image_location(SESSION.catalog, SESSION.image_path, location)
+        except (ValueError, OSError, KeyError) as exc:
+            raise HTTPException(400, str(exc)) from exc
+        candidates = list(SESSION.candidates)
+        valid = [c for c in candidates if not c.asset_error and c.crop_path and c.crop_path.is_file()]
+        excluded = len(candidates) - len(valid)
+        if not valid:
+            raise HTTPException(400, "没有有效白底候选，请检查 SAM 分割结果")
+        args = args_from_config(payload.config or {}, current_output_dir(payload.config))
+        release_cached_models()
+        SESSION.status = "running_inventory_presence"
+        start = time.time()
+        from mobileclip_classifier import MobileCLIPClassifier
+        engine = MobileCLIPClassifier(args.mobileclip_model_dir, args.device, log_event)
+        rows = match_each_item(engine, [(c.instance_id, c.crop_path) for c in valid], items, payload.threshold)
+        by_id = {c.instance_id: (index + 1, c) for index, c in enumerate(candidates)}
+        for row in rows:
+            evidence = by_id.get(row["best_candidate_id"])
+            row["evidence_candidate_number"] = evidence[0] if evidence else None
+            row["evidence_crop_url"] = artifact_url(evidence[1].crop_path) if evidence else None
+        seconds = round(time.time() - start, 2)
+        log_event(f"模拟清单匹配完成: location={location}, items={len(rows)}, crops={len(valid)}, seconds={seconds}")
+        return {"source": "simulated_backend", "location": location, "threshold": payload.threshold,
+                "score_type": "uncalibrated_image_text_cosine", "provenance": provenance,
+                "candidate_count": len(valid), "excluded_candidates": excluded,
+                "items": rows, "seconds": seconds}
+    except HTTPException:
+        raise
+    except (ValueError, FileNotFoundError) as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        SESSION.last_error = repr(exc)
+        log_event(f"模拟清单匹配失败: {exc!r}")
+        raise HTTPException(500, f"清单匹配失败: {exc!r}") from exc
+    finally:
+        if engine is not None:
+            del engine
+        clear_cuda()
+        SESSION.status = "idle"
+        SESSION.sam_run_lock.release()
 
 
 @app.post("/api/mobileclip/prototypes")
@@ -1009,12 +1465,16 @@ def api_mobileclip_prototypes(payload: ConfigPayload):
         raise HTTPException(409, "A model is already running")
     engine = None
     try:
-        if SESSION.catalog is None:
-            raise HTTPException(400, "Load a catalog first")
         release_cached_models()
         from mobileclip_classifier import MobileCLIPClassifier
         args = args_from_config(payload.config, current_output_dir(payload.config))
         engine = MobileCLIPClassifier(args.mobileclip_model_dir, args.device, log_event)
+        if args.label_sheet_xlsx and Path(args.label_sheet_xlsx).is_file():
+            return engine.prepare_from_label_sheet(
+                args.label_sheet_xlsx, args.label_crops_dir, args.mobileclip_cache_dir
+            )
+        if SESSION.catalog is None:
+            raise HTTPException(400, "Load a catalog or configure label_sheet_xlsx first")
         return engine.prepare(SESSION.catalog, args.mobileclip_cache_dir)
     finally:
         del engine
@@ -1036,7 +1496,19 @@ def classify_request(payload: QwenPayload, legacy: bool) -> dict[str, Any]:
         raise HTTPException(status_code=409, detail="Qwen classification is already running. Wait for it to finish before starting again.")
     try:
         log_event(f"Qwen classify request received: selected_ids={len(payload.selected_ids)}")
-        if SESSION.catalog is None:
+        output_dir = current_output_dir(payload.config)
+        args = args_from_config(payload.config or {}, output_dir)
+        args.log_callback = log_event
+        if legacy:
+            args.classifier_type = "qwen"
+        if args.classifier_type not in {"qwen", "mobileclip2"}:
+            raise HTTPException(400, "Unknown classifier type")
+        use_label_sheet = (
+            args.classifier_type == "mobileclip2"
+            and args.label_sheet_xlsx is not None
+            and Path(args.label_sheet_xlsx).is_file()
+        )
+        if SESSION.catalog is None and not use_label_sheet:
             log_event("Qwen blocked: catalog is not loaded.")
             raise HTTPException(status_code=400, detail="Load an Excel catalog first")
         if not SESSION.candidates:
@@ -1047,39 +1519,48 @@ def classify_request(payload: QwenPayload, legacy: bool) -> dict[str, Any]:
         if not candidates:
             log_event("Qwen blocked: no selected candidates matched current SAM candidates.")
             raise HTTPException(status_code=400, detail="Select at least one candidate")
-        output_dir = current_output_dir(payload.config)
-        args = args_from_config(payload.config or {}, output_dir)
-        args.log_callback = log_event
-        if legacy:
-            args.classifier_type = "qwen"
-        if args.classifier_type not in {"qwen", "mobileclip2"}:
-            raise HTTPException(400, "Unknown classifier type")
         release_cached_models()
         SESSION.status = "running_qwen"
         model_label = str(args.mobileclip_model_dir) if args.classifier_type == "mobileclip2" else (args.siliconflow_model if args.qwen_backend == "siliconflow" else str(args.qwen_model_dir))
         log_event(
             f"Classification started: classifier={args.classifier_type}, model={model_label}, "
-            f"selected={len(candidates)}, thinking={args.qwen_enable_thinking}"
+            f"selected={len(candidates)}, label_sheet={args.label_sheet_xlsx if use_label_sheet else '-'}"
         )
         start = time.time()
         classify_candidates(args, SESSION.catalog, candidates)
-        log_event("Qwen classification raw pass complete. Starting duplicate merge.")
+        log_event("Classification raw pass complete. Starting duplicate merge.")
         included_ids = post_dedupe_valid(candidates)
-        log_event(f"Qwen duplicate merge complete: counted={len(included_ids)}, total_rows={len(candidates)}")
+        log_event(f"Duplicate merge complete: counted={len(included_ids)}, total_rows={len(candidates)}")
         rows = [row_from_candidate(c, included_ids) for c in candidates]
+        if SESSION.catalog is not None:
+            attach_catalog_candidates(rows, SESSION.catalog)
+        from mobileclip_classifier import summarize_category_counts
+        counted_rows = [r for r in rows if r.get("count_included")]
+        category_counts = summarize_category_counts(
+            counted_rows, name_key="name", low_conf_key="low_confidence", score_key="name_confidence"
+        )
+        label_sheet_audit = next(
+            ((c.qwen_decision or {}).get("label_sheet_audit") for c in candidates if (c.qwen_decision or {}).get("label_sheet_audit")),
+            None,
+        )
         for row in rows:
             log_event(
-                f"Qwen row: candidate={row.get('instance_id')}, count={row.get('count_included')}, "
-                f"name={row.get('name') or '-'}, spec={row.get('spec') or '-'}, status={row.get('status') or '-'}"
+                f"Classify row: candidate={row.get('instance_id')}, count={row.get('count_included')}, "
+                f"name={row.get('name') or '-'}, score={row.get('name_confidence')}, status={row.get('status') or '-'}"
             )
         SESSION.rows = rows
         SESSION.status = "idle"
-        log_event(f"Qwen finished in {round(time.time() - start, 2)}s rows={len(rows)}")
+        log_event(f"Classification finished in {round(time.time() - start, 2)}s rows={len(rows)}")
+        catalog_names = list(SESSION.catalog.names) if SESSION.catalog is not None else []
+        extra_names = sorted({r.get("name", "") for r in rows if r.get("name")} - set(catalog_names))
+        specs_by_name = catalog_to_json(SESSION.catalog)["specs_by_name"] if SESSION.catalog is not None else {}
         return {
             "seconds": round(time.time() - start, 2),
             "rows": rows,
-            "names": SESSION.catalog.names,
-            "specs_by_name": catalog_to_json(SESSION.catalog)["specs_by_name"],
+            "category_counts": category_counts,
+            "label_sheet_audit": label_sheet_audit,
+            "names": catalog_names + extra_names,
+            "specs_by_name": specs_by_name,
         }
     except HTTPException:
         SESSION.status = "idle"
@@ -1122,6 +1603,7 @@ def api_qwen_end_to_end(payload: EndToEndPayload) -> dict[str, Any]:
         write_image(infer_path, infer_image)
         SESSION.status = "running_qwen_end2end"
         SESSION.candidates = []
+        SESSION.sam_image_signature = None
         SESSION.rows = []
         release_cached_models()
         model_label = args.siliconflow_model if args.qwen_backend == "siliconflow" else str(args.qwen_model_dir)
@@ -1187,6 +1669,7 @@ def api_qwen_end_to_end(payload: EndToEndPayload) -> dict[str, Any]:
         log_event(f"Qwen end-to-end bbox coordinate mode: {bbox_mode}")
         detections = scale_detection_bboxes(detections, sx, sy)
         rows, annotation = normalize_end2end_rows(detections, raw_text, SESSION.catalog, SESSION.image_path, output_dir)
+        attach_catalog_candidates(rows, SESSION.catalog)
         if parse_error and not rows:
             rows = [
                 {
@@ -1263,6 +1746,7 @@ def api_results_save(payload: SavePayload) -> dict[str, Any]:
         rows = payload.rows or SESSION.rows
         if not rows:
             raise HTTPException(status_code=400, detail="No rows to save")
+        attach_catalog_candidates(rows, SESSION.catalog, force_review=False)
         write_jsonl(output_dir / "text_prompt_detections.jsonl", rows)
         write_workbook(output_dir / "text_prompt_count.xlsx", rows, SESSION.catalog)
         annotate_images([SESSION.image_path], rows, output_dir)
@@ -1278,7 +1762,7 @@ def api_results_save(payload: SavePayload) -> dict[str, Any]:
             "review_required": sum(1 for row in rows if row.get("count_included") and row.get("status") != "auto_spec"),
             "invalid_candidates": sum(1 for row in rows if row.get("status") == "invalid_candidate"),
             "uses_siglip": False,
-            "uses_reference_images": any(row.get("classifier_type") == "mobileclip2" for row in rows),
+            "uses_reference_images": any(row.get("prototype_source") == "image+text" for row in rows),
             "classifier_types": sorted({row.get("classifier_type", "qwen") for row in rows}),
             "qwen_backend": ({**SESSION.config, **(payload.config or {})}).get("qwen_backend", "transformers"),
             "gpu": gpu_stats(),
@@ -1286,9 +1770,9 @@ def api_results_save(payload: SavePayload) -> dict[str, Any]:
         (output_dir / "run_manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
         SESSION.rows = rows
         return {
-            "output_dir": str(output_dir),
-            "jsonl": str(output_dir / "text_prompt_detections.jsonl"),
-            "xlsx": str(output_dir / "text_prompt_count.xlsx"),
+            "output_dir": portable_path(output_dir),
+            "jsonl": portable_path(output_dir / "text_prompt_detections.jsonl"),
+            "xlsx": portable_path(output_dir / "text_prompt_count.xlsx"),
             "annotation_url": artifact_url(output_dir / "annotations" / SESSION.image_path.name),
             "manifest": manifest,
         }
@@ -1343,7 +1827,11 @@ def api_logs_clear() -> dict[str, Any]:
 
 @app.post("/api/session/clear")
 def api_session_clear() -> dict[str, Any]:
+    if SESSION.sam_run_lock.locked():
+        raise HTTPException(409, "任务运行中，请等待结束后再清空")
     SESSION.image_path = None
+    SESSION.depth_path = None
+    SESSION.sam_image_signature = None
     SESSION.candidates = []
     SESSION.rows = []
     SESSION.last_error = ""
@@ -1366,4 +1854,4 @@ def parse_args() -> argparse.Namespace:
 
 if __name__ == "__main__":
     cli = parse_args()
-    uvicorn.run(app, host=cli.host, port=cli.port)
+    uvicorn.run(app, host=cli.host, port=cli.port, ws="none")

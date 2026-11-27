@@ -31,6 +31,15 @@ class SAM3ConceptAdapter:
         ).to(self.device)
         self.model.eval()
 
+    def to_device(self, device: str) -> "SAM3ConceptAdapter":
+        target = device if (device != "cpu" and torch.cuda.is_available()) else "cpu"
+        if self.device != target:
+            self.model.to(target)
+            self.device = target
+            if target == "cpu" and torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        return self
+
     def segment_text(
         self,
         image: np.ndarray,

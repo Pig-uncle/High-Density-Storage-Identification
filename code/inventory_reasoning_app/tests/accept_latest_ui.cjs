@@ -1,0 +1,40 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+(async()=>{
+  const root=path.resolve(__dirname,'../../..');
+  const browser=await chromium.launch({headless:true,executablePath:'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',args:['--disable-gpu']});
+  try {
+    const page=await browser.newPage({viewport:{width:1440,height:900}}), errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.goto('http://127.0.0.1:7866/',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>document.querySelector('#catalogPath').value.includes('密集库1-8库.xlsx'),null,{timeout:60000});
+    await page.selectOption('#recognitionMode','presence');
+    await page.locator('#inventoryLocation').fill('3.2.1');
+    await page.locator('#loadMockInventory').click();
+    await page.waitForFunction(()=>document.querySelector('#mockInventoryJson').value.includes('3.2.1'));
+    const list=JSON.parse(await page.locator('#mockInventoryJson').inputValue());
+    assert.equal(list.location,'3.2.1'); assert.ok(list.items.length>0);
+    await page.selectOption('#recognitionMode','photo_change');
+    await page.waitForFunction(()=>document.querySelector('#changeLocation').options.length===56);
+    await page.selectOption('#changeLocation','8.2.4');
+    assert.equal(await page.locator('#runPhotoChange').isDisabled(),false);
+    assert.match(await page.locator('#changeLocationNotice').innerText(),/过曝/);
+    await page.selectOption('#changeLocation','3.2.1');
+    const file=path.join(root,'outputs/latest_workbook_audit/test_3.2.1.png');
+    await page.locator('#changeBefore').setInputFiles(file); await page.locator('#changeAfter').setInputFiles(file);
+    assert.equal(await page.locator('#changeBeforeRoi').isVisible(),true);
+    await page.locator('#changeConfirm').check();
+    await page.locator('summary').filter({hasText:'高级分割参数'}).click();
+    await page.locator('#samLongSide').fill('768');
+    const response=page.waitForResponse(r=>r.url().endsWith('/api/photo-change/compare'),{timeout:600000});
+    console.log('Running 3.2.1 second-layer same-image real models');
+    await page.locator('#runPhotoChange').click();
+    const result=await (await response).json(); console.log(JSON.stringify({status:result.status,reference:result.reference,candidates:result.candidate_counts,message:result.message}));
+    assert.equal(result.status,'no_observed_change'); assert.equal(result.reference.cell,'E51');
+    assert.equal(result.location,'3.2.1'); assert.ok(result.candidate_counts.before>0);
+    await page.waitForFunction(()=>document.querySelector('#changeSummary').textContent.includes('未发现明显变化'));
+    await page.locator('#photoChangeResultSection').screenshot({path:path.join(root,'outputs/latest_workbook_audit/browser_3_2_1.png')});
+    assert.deepEqual(errors,[]);
+  } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

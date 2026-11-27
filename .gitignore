@@ -4,9 +4,15 @@ data/
 models/
 outputs/
 test/
+jetson_env_handoff/
+rfid_backend_example/
 __pycache__/
 *.pyc
+*.pyo
+.pytest_cache/
 .env
 .env.*
 webui_config.json
 *.log
+*.zip
+新建 文本文档.txt

@@ -13,8 +13,10 @@ if not exist "%PY%" (
   exit /b 1
 )
 
-powershell.exe -NoProfile -Command ^
-  "if (netstat -ano -p tcp | Select-String ':7860\s+.*LISTENING\s+\d+\s*$') { Write-Host '[错误] 7860 端口已有 WebUI 在运行，请先执行 stop_webui.bat'; exit 1 }"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ^
+  "$listeners = @(netstat -ano -p tcp | Select-String ':7860\s+.*LISTENING\s+\d+\s*$');" ^
+  "$pids = @($listeners | ForEach-Object { ($_.Line.Trim() -split '\s+')[-1] } | Select-Object -Unique);" ^
+  "if ($pids.Count -gt 0) { Write-Host ('[重启] 检测到 7860 端口已有 WebUI 运行（PID：' + ($pids -join ', ') + '），正在停止旧进程以加载最新代码...'); Stop-Process -Id $pids -Force -ErrorAction Stop; for ($i = 0; $i -lt 20; $i++) { Start-Sleep -Milliseconds 250; if (-not (netstat -ano -p tcp | Select-String ':7860\s+.*LISTENING\s+\d+\s*$')) { exit 0 } }; Write-Host '[错误] 原 WebUI 进程未能释放 7860 端口。'; exit 1 }"
 if errorlevel 1 (
   if not defined WEBUI_NO_PAUSE pause
   exit /b 1

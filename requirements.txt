@@ -1,0 +1,46 @@
+# High-Density-Storage-Identification — 核心依赖（Windows / Linux）
+#
+# 说明：
+# 1. PyTorch（torch / torchvision / torchaudio）与本机 CUDA 版本强绑定，
+#    请先按 README.md 安装对应 CUDA（或 CPU）版本的 PyTorch，再执行：
+#      pip install -r requirements.txt
+# 2. 若需与开发机完全一致的精确版本锁（Python 3.12.3 + CUDA 12.8），
+#    请参考根目录 requirements-lock.txt。
+
+# WebUI 服务与网络请求
+fastapi>=0.115.0
+uvicorn>=0.34.0
+python-multipart>=0.0.20
+pydantic>=2.10.0
+requests>=2.32.0
+httpx>=0.28.0
+
+# 图像、深度图与数值计算
+numpy>=2.0.0
+scipy>=1.14.0
+pillow>=10.4.0
+opencv-python>=4.10.0
+scikit-image>=0.24.0
+shapely>=2.0.0
+matplotlib>=3.9.0
+
+# 台账与配置读写
+openpyxl>=3.1.5
+pandas>=2.2.0
+xlrd>=2.0.1
+PyYAML>=6.0.2
+
+# 视觉/多模态模型推理（SAM3 / MobileCLIP2 / 可选 Qwen3-VL / YOLOE）
+transformers>=5.0.0
+accelerate>=1.0.0
+safetensors>=0.4.5
+sentencepiece>=0.2.0
+huggingface_hub>=0.28.0
+open_clip_torch>=3.0.0
+timm>=1.0.15
+ultralytics>=8.3.0
+tqdm>=4.66.0
+
+# 可选：旧版 inventory_count_app OCR 精修依赖（仅运行 run_inventory_count.py 且启用 OCR 时需要）
+# paddlepaddle-gpu==2.6.2
+# paddleocr>=2.10,<3.0

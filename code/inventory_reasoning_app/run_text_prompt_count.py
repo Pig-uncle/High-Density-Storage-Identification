@@ -11,7 +11,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +28,15 @@ sys.path.insert(0, str(APP_ROOT))
 from inventory_count.env import configure_runtime_env, repo_root
 from inventory_count.specs import normalize_spec_tokens
 from sam3_concept_adapter import SAM3ConceptAdapter
+from catalog_photos import embedded_cell_images
+from depth_roi import (
+    DepthRoiResult,
+    compute_depth_roi,
+    filter_sam_candidate_by_depth,
+    find_paired_depth_path,
+    infer_location_and_layer,
+    read_depth_image,
+)
 
 
 SUPPORTED_IMAGES = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
@@ -42,6 +51,9 @@ class TextCatalogItem:
     spec: str
     spec_tokens: list[str]
     description: str = ""
+    location: str = ""
+    inventory_quantity: str = ""
+    photo_cells: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -49,6 +61,10 @@ class TextCatalog:
     items: list[TextCatalogItem]
     by_name: dict[str, list[TextCatalogItem]]
     names_by_type: dict[str, list[str]]
+    source_path: str = ""
+    sheet_name: str = ""
+    image_map: dict[str, str] = field(default_factory=dict)
+    source_signature: tuple[int, int] | None = None
 
     @property
     def names(self) -> list[str]:
@@ -74,10 +90,10 @@ class Candidate:
 def parse_args() -> argparse.Namespace:
     root = repo_root()
     parser = argparse.ArgumentParser(description="SAM3 crop + text-only Qwen two-stage inventory classification")
-    parser.add_argument("--catalog-xlsx", default=root / "data" / "inventory_dataset" / "catalogs" / "Shelf_Storage_20260708_160426.xls", type=Path)
+    parser.add_argument("--catalog-xlsx", default=root / "data" / "密集库1-8库.xlsx", type=Path)
     parser.add_argument("--image", required=True, type=Path, help="Single warehouse photo or directory")
     parser.add_argument("--output-dir", required=True, type=Path)
-    parser.add_argument("--sheet-name", default="Sheet1")
+    parser.add_argument("--sheet-name", default="Sheet2")
     parser.add_argument("--sam3-model-dir", type=Path, default=root / "models" / "sam3" / "facebook_sam3")
     parser.add_argument("--sam3-prompts", default="tool,industrial tool,hardware,hammer,wrench,shackle,sling,connector,gauge,screw,cleaner")
     parser.add_argument("--sam3-threshold", default=0.25, type=float)
@@ -101,6 +117,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-candidates", default=0, type=int)
     parser.add_argument("--name-confidence-threshold", default=0.45, type=float)
     parser.add_argument("--spec-confidence-threshold", default=0.65, type=float)
+    parser.add_argument("--depth-image", type=Path, default=None, help="Optional explicit 16UC1 depth PNG path; auto-discovered when omitted")
+    parser.add_argument("--location", default="", help="Optional location hint (e.g. 2.1.2 for layer 1, 1.2.1 for layer 2)")
+    parser.add_argument("--no-depth-roi", action="store_true", help="Disable depth-based foreground ROI segmentation")
     return parser.parse_args()
 
 
@@ -194,11 +213,11 @@ def build_text_catalog(workbook_path: Path, sheet_name: str) -> TextCatalog:
         ws = wb[sheet_name]
         if ws.max_column is None or ws.max_row is None:
             ws.calculate_dimension(force=True)
-        headers = [clean_cell(ws.cell(1, col).value) for col in range(1, ws.max_column + 1)]
-        rows = [
-            (row, [ws.cell(row, col).value for col in range(1, ws.max_column + 1)])
-            for row in range(2, ws.max_row + 1)
-        ]
+        # Read-only worksheets are streamed; repeated ws.cell() re-scans XML.
+        # Iterating once is important for the larger, image-heavy inventory file.
+        sheet_rows = ws.iter_rows(values_only=True)
+        headers = [clean_cell(value) for value in next(sheet_rows, ())]
+        rows = [(row, list(values)) for row, values in enumerate(sheet_rows, start=2)]
 
     def normalized_header(value: str) -> str:
         return re.sub(r"[\s_（）()/\\-]+", "", value.strip().lower())
@@ -241,6 +260,22 @@ def build_text_catalog(workbook_path: Path, sheet_name: str) -> TextCatalog:
 
     seen: dict[str, int] = {}
     items: list[TextCatalogItem] = []
+    def optional_col(aliases: list[str]) -> int:
+        return next((i for i, header in enumerate(normalized_headers, 1)
+                     if header in [normalized_header(alias) for alias in aliases]), 0)
+
+    location_col = optional_col(["库位", "货位", "location"])
+    quantity_col = optional_col(["数量", "库存数量", "quantity"])
+    photo_col = optional_col(["照片", "图片", "photo"])
+    image_map = embedded_cell_images(workbook_path, sheet_name) if photo_col else {}
+    from openpyxl.utils import get_column_letter
+    image_col_prefix = get_column_letter(photo_col) if photo_col else ""
+    location_photos: dict[str, list[str]] = {}
+    for row, values in rows:
+        cell = f"{image_col_prefix}{row}"
+        location = clean_cell(row_cell(values, location_col))
+        if location and cell in image_map:
+            location_photos.setdefault(location, []).append(cell)
     for row, values in rows:
         item_type = clean_cell(row_cell(values, type_col))
         name = clean_cell(row_cell(values, name_col))
@@ -261,6 +296,9 @@ def build_text_catalog(workbook_path: Path, sheet_name: str) -> TextCatalog:
                 spec=spec,
                 spec_tokens=normalize_spec_tokens(spec),
                 description=description,
+                location=clean_cell(row_cell(values, location_col)),
+                inventory_quantity=clean_cell(row_cell(values, quantity_col)),
+                photo_cells=location_photos.get(clean_cell(row_cell(values, location_col)), []).copy(),
             )
         )
     by_name: dict[str, list[TextCatalogItem]] = {}
@@ -268,7 +306,38 @@ def build_text_catalog(workbook_path: Path, sheet_name: str) -> TextCatalog:
     for item in items:
         by_name.setdefault(item.name, []).append(item)
         names_by_type.setdefault(item.item_type or "未分类", set()).add(item.name)
-    return TextCatalog(items, by_name, {key: sorted(value) for key, value in names_by_type.items()})
+    if workbook_path.suffix.lower() != ".xls":
+        wb.close()
+    stat = workbook_path.stat()
+    return TextCatalog(items, by_name, {key: sorted(value) for key, value in names_by_type.items()},
+                       str(workbook_path.resolve()), sheet_name, image_map, (stat.st_size, stat.st_mtime_ns))
+
+
+def portable_output_path(path: Path | None) -> str:
+    if not path:
+        return ""
+    try:
+        return path.resolve().relative_to(repo_root().resolve()).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def attach_catalog_candidates(rows: list[dict[str, Any]], catalog: TextCatalog, force_review: bool = True) -> None:
+    """Expose same-name source rows as candidates, never as confirmed stock."""
+    inventory_catalog = any(item.location or item.inventory_quantity for item in catalog.items)
+    for row in rows:
+        row["catalog_candidates"] = [
+            {"row": item.row, "name": item.name, "spec": item.spec,
+             "location": item.location, "inventory_quantity": item.inventory_quantity,
+             "photo_cells": item.photo_cells}
+            for item in catalog.by_name.get(row.get("name", ""), [])
+        ]
+        if force_review and inventory_catalog and row.get("status") != "invalid_candidate":
+            row["needs_review"] = True
+            row["classification_confirmed"] = False
+            row["status"] = "name_review_required"
+            warning = "清单外物品可能被误归类；名称和规格需人工确认"
+            row["name_reason"] = (row.get("name_reason", "") + "；" + warning).strip("；")
 
 
 def save_text_catalog(catalog: TextCatalog, path: Path) -> None:
@@ -305,7 +374,10 @@ def image_paths(path: Path, max_images: int) -> list[Path]:
         return [path]
     if not path.is_dir():
         raise FileNotFoundError(f"Image input not found: {path}")
-    paths = sorted(p for p in path.iterdir() if p.suffix.lower() in SUPPORTED_IMAGES)
+    paths = sorted(
+        p for p in path.iterdir()
+        if p.suffix.lower() in SUPPORTED_IMAGES and not p.stem.lower().endswith("_depth")
+    )
     return paths[:max_images] if max_images > 0 else paths
 
 
@@ -384,7 +456,7 @@ def filter_and_dedupe(
     return kept
 
 
-def collect_sam3_candidates(args: argparse.Namespace, paths: list[Path]) -> tuple[list[Candidate], dict[str, int]]:
+def collect_sam3_candidates(args: argparse.Namespace, paths: list[Path]) -> tuple[list[Candidate], dict[str, Any]]:
     log = getattr(args, "log_callback", None) or (lambda _message: None)
     sam = getattr(args, "sam3_adapter", None)
     owns_sam = sam is None
@@ -397,14 +469,52 @@ def collect_sam3_candidates(args: argparse.Namespace, paths: list[Path]) -> tupl
     log(f"SAM model ready. prompts={len(prompts)}")
     all_candidates: list[Candidate] = []
     raw_count = 0
+    depth_filtered_count = 0
+    use_depth_roi = bool(getattr(args, "use_depth_roi", not getattr(args, "no_depth_roi", False)))
+    explicit_depth = getattr(args, "depth_image", None)
+    explicit_location = str(getattr(args, "location", "") or "").strip()
+    precomputed_rois: dict[str, DepthRoiResult] = getattr(args, "precomputed_depth_rois", None) or {}
+    depth_roi_map: dict[str, DepthRoiResult] = {}
+    last_roi: DepthRoiResult | None = None
     for image_index, image_path in enumerate(paths, start=1):
         log(f"SAM reading image {image_index}/{len(paths)}: {image_path}")
         image = read_image(image_path)
         h, w = image.shape[:2]
         image_area = max(1, h * w)
-        infer_image, sx, sy = resize_long_side(image, args.sam3_long_side)
+        roi_result: DepthRoiResult | None = None
+        if use_depth_roi:
+            resolved_key = str(image_path.resolve())
+            if resolved_key in precomputed_rois:
+                roi_result = precomputed_rois[resolved_key]
+                depth_roi_map[resolved_key] = roi_result
+                last_roi = roi_result
+                log(
+                    f"Depth ROI active (precomputed): location={roi_result.location or 'auto'}, "
+                    f"layer={roi_result.layer or 'auto'}, front_mm={roi_result.front_mm:.0f}, "
+                    f"max_fg_mm={roi_result.max_fg_mm:.0f}, fg_ratio={roi_result.fg_pixel_ratio:.3f}"
+                )
+            else:
+                depth_path = find_paired_depth_path(image_path, explicit_depth if len(paths) == 1 else None)
+                if depth_path is not None:
+                    try:
+                        loc_norm, layer_num = infer_location_and_layer(image_path, explicit_location=explicit_location or None)
+                        dep = read_depth_image(depth_path)
+                        roi_result = compute_depth_roi(image, dep, location=loc_norm, layer=layer_num, depth_path=depth_path)
+                        depth_roi_map[resolved_key] = roi_result
+                        last_roi = roi_result
+                        log(
+                            f"Depth ROI active: location={roi_result.location or 'auto'}, "
+                            f"layer={roi_result.layer or 'auto'}, depth={depth_path.name}, "
+                            f"front_mm={roi_result.front_mm:.0f}, max_fg_mm={roi_result.max_fg_mm:.0f}, "
+                            f"fg_ratio={roi_result.fg_pixel_ratio:.3f}, bay_window={roi_result.bay_window}"
+                        )
+                    except Exception as exc:
+                        log(f"Depth ROI computation failed, falling back to full image: {exc!r}")
+                        roi_result = None
+        source_for_sam = roi_result.masked_rgb if roi_result is not None else image
+        infer_image, sx, sy = resize_long_side(source_for_sam, args.sam3_long_side)
         ih, iw = infer_image.shape[:2]
-        log(f"SAM image prepared: original={w}x{h}, infer={iw}x{ih}, scale=({sx:.3f},{sy:.3f})")
+        log(f"SAM image prepared: original={w}x{h}, infer={iw}x{ih}, scale=({sx:.3f},{sy:.3f}), depth_roi={roi_result is not None}")
         per_image: list[Candidate] = []
         for prompt_index, prompt in enumerate(prompts, start=1):
             start = time.time()
@@ -420,11 +530,18 @@ def collect_sam3_candidates(args: argparse.Namespace, paths: list[Path]) -> tupl
                     max(0, min(w, int(round(rx2 * sx)))),
                     max(0, min(h, int(round(ry2 * sy)))),
                 )
-                x1, y1, x2, y2 = bbox
-                area_ratio = max(0, x2 - x1) * max(0, y2 - y1) / image_area
                 mask = row["mask"].astype("uint8")
                 if mask.shape[:2] != (h, w):
                     mask = cv2.resize(mask, (w, h), interpolation=cv2.INTER_NEAREST)
+                if roi_result is not None:
+                    kept, clipped_mask, clipped_bbox, _metrics = filter_sam_candidate_by_depth(mask, roi_result)
+                    if not kept:
+                        depth_filtered_count += 1
+                        continue
+                    mask = clipped_mask
+                    bbox = clipped_bbox
+                x1, y1, x2, y2 = bbox
+                area_ratio = max(0, x2 - x1) * max(0, y2 - y1) / image_area
                 per_image.append(
                     Candidate(
                         image_path=image_path,
@@ -436,7 +553,7 @@ def collect_sam3_candidates(args: argparse.Namespace, paths: list[Path]) -> tupl
                         area_ratio=float(area_ratio),
                     )
                 )
-        log(f"SAM filtering/deduping image candidates: before={len(per_image)}")
+        log(f"SAM filtering/deduping image candidates: before={len(per_image)} (depth_filtered={depth_filtered_count})")
         deduped = filter_and_dedupe(
             per_image,
             args.min_area_ratio,
@@ -447,14 +564,22 @@ def collect_sam3_candidates(args: argparse.Namespace, paths: list[Path]) -> tupl
         )
         log(f"SAM filtering/deduping done: after={len(deduped)}")
         all_candidates.extend(deduped)
+    setattr(args, "depth_roi_map", depth_roi_map)
     if owns_sam:
         log("SAM releasing model and CUDA cache.")
         del sam
         clear_cuda()
     else:
         log("SAM kept loaded in WebUI cache.")
-    log(f"SAM collection complete: raw={raw_count}, kept={len(all_candidates)}")
-    return all_candidates, {"raw_sam3_candidates": raw_count, "sam3_candidates": len(all_candidates)}
+    log(f"SAM collection complete: raw={raw_count}, depth_filtered={depth_filtered_count}, kept={len(all_candidates)}")
+    stats: dict[str, Any] = {
+        "raw_sam3_candidates": raw_count,
+        "depth_filtered_candidates": depth_filtered_count,
+        "sam3_candidates": len(all_candidates),
+    }
+    if last_roi is not None:
+        stats["depth_roi"] = last_roi.to_summary()
+    return all_candidates, stats
 
 
 def write_candidate_assets(candidates: list[Candidate], output_dir: Path) -> None:
@@ -1193,6 +1318,11 @@ def row_from_candidate(cand: Candidate, included_ids: set[str]) -> dict[str, Any
         "classification_confirmed": not decision.get("needs_review", True) and bool(decision.get("is_valid_instance")),
         "top5": decision.get("top5", []),
         "fusion_score": decision.get("fusion_score"),
+        "visual_score": decision.get("visual_score"),
+        "location_bonus": decision.get("location_bonus"),
+        "same_location": bool(decision.get("same_location", False)),
+        "low_confidence": bool(decision.get("low_confidence", False)),
+        "matched_sample_id": decision.get("matched_sample_id", ""),
         "prototype_source": decision.get("prototype_source", ""),
         "spec": decision.get("spec", ""),
         "status": status,
@@ -1202,8 +1332,8 @@ def row_from_candidate(cand: Candidate, included_ids: set[str]) -> dict[str, Any
         "sam3_score": round(cand.sam3_score, 4),
         "area_ratio": round(cand.area_ratio, 5),
         "bbox": [int(v) for v in cand.bbox],
-        "crop_path": str(cand.crop_path or ""),
-        "mask_path": str(cand.mask_path or ""),
+        "crop_path": portable_output_path(cand.crop_path),
+        "mask_path": portable_output_path(cand.mask_path),
         "needs_review": bool(decision.get("needs_review", True)),
         "name_reason": decision.get("reason", ""),
         "name_visible_evidence": decision.get("visible_evidence", ""),
@@ -1227,6 +1357,8 @@ def annotate_images(paths: list[Path], rows: list[dict[str, Any]], output_dir: P
             x1, y1, x2, y2 = row["bbox"]
             color = (0, 180, 255) if row["count_included"] else (80, 80, 80)
             mask_path = Path(row["mask_path"]) if row.get("mask_path") else None
+            if mask_path and not mask_path.is_absolute():
+                mask_path = repo_root() / mask_path
             if mask_path and mask_path.exists():
                 mask = read_image(mask_path)
                 if mask.ndim == 3:
@@ -1264,6 +1396,7 @@ def write_workbook(path: Path, rows: list[dict[str, Any]], catalog: TextCatalog)
         "fusion_score",
         "prototype_source",
         "top5",
+        "catalog_candidates",
         "spec_confidence",
         "sam3_prompt",
         "sam3_score",
@@ -1277,7 +1410,7 @@ def write_workbook(path: Path, rows: list[dict[str, Any]], catalog: TextCatalog)
     ]
     detail.append(headers)
     for row in rows:
-        detail.append([json.dumps(row.get(h, []), ensure_ascii=False) if h in {"bbox", "top5"} else row.get(h, "") for h in headers])
+        detail.append([json.dumps(row.get(h, []), ensure_ascii=False) if h in {"bbox", "top5", "catalog_candidates"} else row.get(h, "") for h in headers])
 
     summary = wb.create_sheet("物资汇总")
     summary.append(["name", "spec", "status", "count", "avg_name_confidence", "avg_spec_confidence"])
@@ -1299,12 +1432,12 @@ def write_workbook(path: Path, rows: list[dict[str, Any]], catalog: TextCatalog)
     review.append(headers)
     for row in rows:
         if row["status"] != "auto_spec":
-            review.append([json.dumps(row.get(h, []), ensure_ascii=False) if h in {"bbox", "top5"} else row.get(h, "") for h in headers])
+            review.append([json.dumps(row.get(h, []), ensure_ascii=False) if h in {"bbox", "top5", "catalog_candidates"} else row.get(h, "") for h in headers])
 
     catalog_ws = wb.create_sheet("文字目录")
-    catalog_ws.append(["item_id", "row", "type", "name", "spec", "spec_tokens"])
+    catalog_ws.append(["item_id", "row", "type", "name", "spec", "spec_tokens", "location", "inventory_quantity", "photo_cells"])
     for item in catalog.items:
-        catalog_ws.append([item.item_id, item.row, item.item_type, item.name, item.spec, ",".join(item.spec_tokens)])
+        catalog_ws.append([item.item_id, item.row, item.item_type, item.name, item.spec, ",".join(item.spec_tokens), item.location, item.inventory_quantity, ",".join(item.photo_cells)])
     path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(path)
 
@@ -1324,6 +1457,12 @@ def gpu_stats() -> dict[str, Any]:
 def main() -> int:
     configure_runtime_env()
     args = parse_args()
+    for key in ("catalog_xlsx", "image", "output_dir", "sam3_model_dir", "qwen_model_dir", "mobileclip_model_dir", "mobileclip_cache_dir"):
+        path = getattr(args, key)
+        if not path.is_absolute():
+            setattr(args, key, repo_root() / path)
+    if args.depth_image is not None and not args.depth_image.is_absolute():
+        args.depth_image = repo_root() / args.depth_image
     start = time.time()
     args.output_dir.mkdir(parents=True, exist_ok=True)
     for name in ("annotations", "crops", "masks"):
@@ -1338,6 +1477,7 @@ def main() -> int:
 
     included_ids = post_dedupe_valid(candidates)
     rows = [row_from_candidate(cand, included_ids) for cand in candidates]
+    attach_catalog_candidates(rows, catalog)
     write_jsonl(args.output_dir / "text_prompt_detections.jsonl", rows)
     write_workbook(args.output_dir / "text_prompt_count.xlsx", rows, catalog)
     annotate_images(paths, rows, args.output_dir)
@@ -1357,7 +1497,7 @@ def main() -> int:
         "sam3_long_side": args.sam3_long_side,
         "uses_siglip": False,
         "uses_reference_images": False,
-        "qwen_model_dir": str(args.qwen_model_dir),
+        "qwen_model_dir": portable_output_path(args.qwen_model_dir),
         "qwen_backend": args.qwen_backend,
         "qwen_int8": args.qwen_backend == "transformers" and args.device != "cpu",
         "gpu": gpu_stats(),

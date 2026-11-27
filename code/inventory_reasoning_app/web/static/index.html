@@ -42,6 +42,7 @@
       gap: 14px;
       padding: 14px;
     }
+    main > aside, main > div { min-width: 0; }
     section {
       background: var(--panel);
       border: 1px solid var(--line);
@@ -50,7 +51,9 @@
       margin-bottom: 14px;
     }
     h2 { font-size: 15px; margin: 0 0 12px; }
+    h3 { font-size: 14px; margin: 0; }
     label { display: block; color: var(--muted); margin: 10px 0 5px; }
+    [hidden] { display: none !important; }
     input, textarea, select, button {
       font: inherit;
     }
@@ -78,6 +81,29 @@
     button:disabled { opacity: .55; cursor: not-allowed; }
     .row { display: flex; gap: 8px; align-items: center; }
     .row > * { flex: 1; }
+    .settings-group {
+      border-top: 1px solid var(--line);
+      margin-top: 16px;
+      padding-top: 14px;
+    }
+    .settings-intro { margin: 6px 0 0; line-height: 1.5; }
+    .settings-detail {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #f8fafc;
+    }
+    .settings-detail > summary { cursor: pointer; font-weight: 600; }
+    .settings-detail[open] > summary { margin-bottom: 8px; }
+    .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; align-items: end; }
+    .settings-actions { margin-top: 14px; }
+    .settings-action { margin-top: 10px; }
+    .inventory-list { min-height: 150px; font-family: Consolas, monospace; font-size: 12px; }
+    .presence-evidence { width: 92px; max-height: 100px; object-fit: contain; background: #fff; border: 1px solid var(--line); }
+    .prompt-entry input { flex: 1 1 auto; min-width: 0; }
+    .prompt-entry button { flex: 0 0 auto; min-width: 68px; }
+    .backend-note { margin: 8px 0 0; line-height: 1.5; }
     .drop {
       border: 2px dashed #aab4c0;
       border-radius: 6px;
@@ -234,9 +260,147 @@
     }
     .warn { color: var(--warn); }
     .bad { color: var(--bad); }
+    .change-hero {
+      border: 1px solid var(--line);
+      border-left: 5px solid var(--accent);
+      border-radius: 8px;
+      padding: 12px 14px;
+      background: #f8fafc;
+      margin: 10px 0 12px;
+    }
+    .change-hero[data-status="changes"] { border-left-color: #dc2626; background: #fef2f2; }
+    .change-hero[data-status="needs_review"] { border-left-color: #d97706; background: #fffbeb; }
+    .change-hero[data-status="no_observed_change"] { border-left-color: #16a34a; background: #f0fdf4; }
+    .change-hero[data-status="unreliable"] { border-left-color: #64748b; background: #f1f5f9; }
+    .change-hero-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .change-status-pill {
+      display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; color: #fff; background: #0f766e;
+    }
+    .change-hero[data-status="changes"] .change-status-pill { background: #dc2626; }
+    .change-hero[data-status="needs_review"] .change-status-pill { background: #d97706; }
+    .change-hero[data-status="no_observed_change"] .change-status-pill { background: #16a34a; }
+    .change-hero[data-status="unreliable"] .change-status-pill { background: #64748b; }
+    #changeSummary { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); }
+    .change-metrics { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .metric-chip {
+      display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px;
+      border-radius: 999px; border: 1px solid var(--line); background: #fff;
+      font-size: 12px; color: #334155;
+    }
+    .compare-workbench {
+      margin-top: 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      background: #fff;
+    }
+    .compare-toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line);
+    }
+    .seg-tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; background: #f1f5f9; padding: 3px; border-radius: 6px; }
+    .seg-btn {
+      border: none; background: transparent; color: #475569; padding: 5px 10px;
+      border-radius: 4px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .seg-btn.active { background: #fff; color: var(--accent); box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
+    .compare-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px; color: #475569; }
+    .compare-toggles label { display: inline-flex; align-items: center; gap: 4px; margin: 0; color: inherit; cursor: pointer; }
+    .compare-toggles input[type="checkbox"] { width: auto; margin: 0; }
+    .compare-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start;
+    }
+    .compare-pane { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #f8fafc; }
+    .compare-pane-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 10px; background: #f1f5f9; border-bottom: 1px solid var(--line); font-size: 12px;
+    }
+    .stage-box { position: relative; background: #0b1220; user-select: none; overflow: hidden; }
+    .stage-box img { display: block; width: 100%; height: auto; }
+    .stage-svg {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      pointer-events: auto;
+    }
+    .stage-shape {
+      cursor: pointer; transition: fill-opacity .15s, stroke-opacity .15s, opacity .15s;
+      vector-effect: non-scaling-stroke;
+    }
+    .stage-pins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .stage-pin {
+      position: absolute; transform: translate(0, -100%);
+      padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; line-height: 1.4;
+      color: #fff; background: rgba(15, 23, 42, .85); white-space: nowrap;
+      box-shadow: 0 1px 3px rgba(0,0,0,.4); transition: opacity .15s, transform .15s;
+    }
+    .compare-focus-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      margin-top: 8px; padding: 6px 10px; border-radius: 6px; background: #f8fafc;
+      border: 1px solid var(--line); font-size: 12px; color: #334155; min-height: 32px;
+    }
+    .swipe-stage {
+      position: relative; width: 100%; overflow: hidden; border-radius: 6px;
+      border: 1px solid var(--line); background: #0b1220; cursor: ew-resize; user-select: none; touch-action: none;
+    }
+    .swipe-stage img { display: block; width: 100%; height: auto; pointer-events: none; }
+    .swipe-before-layer {
+      position: absolute; inset: 0; overflow: hidden;
+      clip-path: inset(0 calc(100% - var(--swipe, 50%)) 0 0);
+      pointer-events: none;
+    }
+    .swipe-divider {
+      position: absolute; top: 0; bottom: 0; left: var(--swipe, 50%); width: 2px;
+      background: #ffffff; box-shadow: 0 0 0 1px rgba(15, 23, 42, .45); pointer-events: none;
+    }
+    .swipe-handle {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 34px; height: 34px; border-radius: 999px; background: #0f766e; color: #fff;
+      border: 2px solid #fff; display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.35);
+    }
+    .stage-corner-tag {
+      position: absolute; top: 10px; padding: 3px 9px; border-radius: 4px;
+      font-size: 12px; font-weight: 600; color: #fff; background: rgba(15, 23, 42, .78); pointer-events: none;
+    }
+    .blink-stage {
+      position: relative; width: 100%; border-radius: 6px; overflow: hidden;
+      border: 1px solid var(--line); background: #0b1220;
+    }
+    .blink-stage img.blink-base { display: block; width: 100%; height: auto; }
+    .blink-stage img.blink-top { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+    .compare-cards-section { margin-top: 14px; }
+    .compare-cards-title { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; font-size: 13px; font-weight: 700; color: #1e293b; }
+    .pair-cards-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(238px, 1fr)); gap: 10px;
+    }
+    .pair-card {
+      border: 1px solid var(--line); border-radius: 6px; padding: 8px; background: #fff;
+      cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .12s;
+    }
+    .pair-card:hover, .pair-card.active {
+      border-color: var(--accent); box-shadow: 0 2px 10px rgba(15, 118, 110, .18); transform: translateY(-1px);
+    }
+    .pair-card.alert-card { border-left: 4px solid #dc2626; background: #fffafa; }
+    .pair-card.uncertain-card { border-left: 4px solid #d97706; background: #fffdf7; }
+    .pair-card-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      margin-bottom: 6px; font-size: 12px;
+    }
+    .pair-thumbs {
+      display: grid; grid-template-columns: 1fr 16px 1fr; align-items: center; gap: 4px;
+    }
+    .pair-thumb-box {
+      border: 1px solid #e2e8f0; border-radius: 4px; background: #f8fafc; padding: 3px; text-align: center;
+    }
+    .pair-thumb-box img, .pair-thumb-box canvas {
+      display: block; width: 100%; height: 84px; object-fit: contain; background: #fff; border-radius: 2px;
+    }
+    .pair-thumb-cap { font-size: 11px; color: #64748b; margin-top: 2px; }
+    .pair-arrow { text-align: center; color: #64748b; font-weight: 700; font-size: 13px; }
     @media (max-width: 1100px) {
-      main { grid-template-columns: 1fr; }
+      main { grid-template-columns: minmax(0, 1fr); }
       .preview-wrap { grid-template-columns: 1fr; }
+      .compare-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -251,112 +415,257 @@
   <main>
     <aside>
       <section>
-        <h2>目录与图片</h2>
-        <label>Excel 路径</label>
-        <input id="catalogPath" />
-        <div class="drop" id="catalogDrop">拖拽 Excel 到这里，或点击选择<input id="catalogFile" type="file" accept=".xlsx,.xls" hidden /></div>
-        <label>Sheet</label>
-        <input id="sheetName" value="Sheet1" />
-        <button id="loadCatalog">导入 Excel</button>
-        <div class="small" id="catalogInfo"></div>
-        <div class="catalog-preview">
-          <table>
-            <thead>
-              <tr><th style="width:54px">行</th><th style="width:110px">物资名称</th><th>规格型号</th></tr>
-            </thead>
-            <tbody id="catalogPreviewBody">
-              <tr><td colspan="3" class="small">目录加载中...</td></tr>
-            </tbody>
-          </table>
+        <h2>识别方式</h2>
+        <label for="recognitionMode">模式</label>
+        <select id="recognitionMode">
+          <option value="photo_change" selected>照片变化对比（历史对比 + 分类计数）</option>
+          <option value="classify">单图分类计数</option>
+          <option value="presence">后端清单逐项匹配（模拟）</option>
+        </select>
+
+        <div id="photoChangeSettings" class="settings-group" style="margin-top:10px">
+          <h3>照片变化对比</h3>
+          <p class="small">判断前后两次盘库是否有变化，并基于人工标注库输出各类别数量（启用 Depth ROI 时自动提取货架前景，不依赖旧台账）。</p>
+          <label for="changeLocation">库位（支持 1–8 号柜一层 / 二层）</label>
+          <select id="changeLocation"></select>
+          <p id="changeLocationNotice" class="small warn"></p>
+          <label for="changeImportMode">图片导入方式</label>
+          <select id="changeImportMode">
+            <option value="batch">按目录路径 + 库位自动选择</option>
+            <option value="manual">手动选择文件</option>
+          </select>
+          <div id="changeBatchPanel">
+            <label>上次盘库目录路径</label>
+            <input id="changeBeforeDir" placeholder="例如 test/2026-11-18-1_相机 或 data/2026-11-18-1" />
+            <label>最新采集目录路径</label>
+            <input id="changeAfterDir" placeholder="例如 test/2026-11-18-2_相机 或 data/2026-11-18-2" />
+            <button id="resolveChangeDirs" class="secondary" type="button" style="margin-top:6px">按库位自动匹配预览</button>
+            <div class="small" id="changeDirMatchInfo"></div>
+          </div>
+          <div id="changeManualPanel" hidden>
+            <label for="changeBefore">上次盘库照片（RGB）</label><input id="changeBefore" type="file" accept="image/*" />
+            <label for="changeAfter">最新采集照片（RGB）</label><input id="changeAfter" type="file" accept="image/*" />
+            <div id="changeDepthGroup">
+              <label for="changeAfterDepth">Depth 深度图（可选，自动关联同名 _depth.png）</label>
+              <input id="changeAfterDepth" type="file" accept=".png,image/*" />
+              <input id="changeBeforeDepth" type="file" accept=".png,image/*" hidden />
+            </div>
+          </div>
+          <label class="row" style="justify-content:flex-start;margin:8px 0">
+            <input id="changeUseDepthRoi" type="checkbox" checked style="width:auto;flex:0" />
+            <span>启用 Depth 深度图前景 ROI 分割（推荐，自动对齐 RGB）</span>
+          </label>
+          <label class="row" style="justify-content:flex-start"><input id="changeConfirm" type="checkbox" style="width:auto;flex:0" /><span>已确认两张照片属于同一库位、固定机位，且红框范围正确</span></label>
+          <label class="row" style="justify-content:flex-start"><input id="changeContinue" type="checkbox" checked style="width:auto;flex:0" /><span>配准检查未通过时仍继续 SAM 与特征比较（结果仅供复核）</span></label>
+          <button id="runPhotoChange" type="button" style="width:100%;margin-top:8px">开始照片对比与分类计数</button>
+          <details class="settings-detail" style="margin-top:8px"><summary>对比阈值与实验参数</summary>
+            <label>最低背景配准质量</label><input id="changeEcc" type="number" min="0.5" max="1" step="0.01" value="0.79" />
+            <p class="small">旋转上限 5°，横向和纵向平移上限各 8%。</p>
+            <label>画面差异阈值</label><input id="changePixel" type="number" min="5" max="100" value="35" />
+            <label>最小变化面积（占固定框比例）</label><input id="changeArea" type="number" min="0.0001" max="0.1" step="0.0001" value="0.005" />
+            <label>图像对应相似度</label><input id="changeSimilarity" type="number" min="0" max="1" step="0.01" value="0.8" />
+            <label>移动距离（占固定框对角线比例）</label><input id="changeMovement" type="number" min="0.005" max="0.5" step="0.01" value="0.04" />
+            <label>MobileCLIP 批大小（显存不足时自动减小）</label><input id="changeBatch" type="number" min="1" max="32" step="1" value="4" />
+          </details>
+          <label for="changeHistory" style="margin-top:8px">本库位历史记录</label><select id="changeHistory"><option value="">暂无记录</option></select>
+          <button id="openChangeHistory" type="button" class="secondary">查看所选记录</button>
         </div>
 
-        <label>图片路径</label>
-        <input id="imagePath" />
-        <div class="drop" id="imageDrop">拖拽图片到这里，或点击选择<input id="imageFile" type="file" accept="image/*" hidden /></div>
-        <button id="loadImage">加载图片</button>
-        <div class="small" id="imageInfo"></div>
+        <div id="singleImageSection" style="margin-top:10px">
+          <label for="imageImportMode">图片导入方式</label>
+          <select id="imageImportMode">
+            <option value="batch">按目录路径 + 库位自动选择</option>
+            <option value="manual">手动选择图片</option>
+          </select>
+          <div id="batchImagePanel">
+            <label>批次目录路径</label>
+            <div class="row prompt-entry">
+              <input id="batchDirPath" placeholder="例如 data/2026-11-11-2" />
+              <button id="scanBatchDir" class="secondary" type="button">读取目录</button>
+            </div>
+            <div class="small" id="batchDirInfo"></div>
+            <label for="batchLocationSelect">选择库位（自动加载对应图片与 Depth）</label>
+            <div class="row prompt-entry">
+              <select id="batchLocationSelect"><option value="">请先读取目录</option></select>
+              <button id="loadBatchLocation" type="button">加载</button>
+            </div>
+          </div>
+          <div id="manualImagePanel" hidden>
+            <label>图片路径</label>
+            <input id="imagePath" placeholder="例如 test/2026-11-11-2_相机/2.1.1.png" />
+            <div class="drop" id="imageDrop">拖拽图片到这里，或点击选择<input id="imageFile" type="file" accept="image/*" hidden /></div>
+            <div id="depthInputGroup">
+              <label>Depth 深度图（可选，留空自动关联同名 _depth.png）</label>
+              <div class="row prompt-entry">
+                <input id="depthPath" placeholder="留空自动关联同名 _depth.png" />
+                <button id="pickDepthFile" class="secondary" type="button">选择文件</button>
+                <button id="clearDepth" class="secondary" type="button">清除</button>
+              </div>
+              <input id="depthFile" type="file" accept=".png,image/*" hidden />
+            </div>
+            <button id="loadImage">加载图片</button>
+          </div>
+          <label class="row" style="justify-content:flex-start;margin:8px 0">
+            <input id="useDepthRoi" type="checkbox" checked style="width:auto;flex:0" />
+            <span>启用 Depth 深度图前景 ROI 分割（可选）</span>
+          </label>
+          <input id="locationHint" type="hidden" />
+          <div class="small" id="imageInfo"></div>
+        </div>
+
+        <div id="inventoryModeSettings" class="settings-group" hidden>
+          <h3>模拟后端清单</h3>
+          <p class="small settings-intro">从当前目录模拟查询库位清单；未连接真实后端，可修改下方返回数据。</p>
+          <label for="inventoryLocation">库位</label>
+          <div class="row prompt-entry"><input id="inventoryLocation" value="2.1.1" placeholder="例如 2.1.1" /><button id="loadMockInventory" type="button" class="secondary">获取模拟清单</button></div>
+          <label for="mockInventoryJson">模拟返回数据（JSON）</label>
+          <textarea id="mockInventoryJson" class="inventory-list" spellcheck="false" placeholder='{"location":"2.1.1","items":[{"name":"吊装带"}]}'></textarea>
+          <label for="presenceThreshold">余弦相似度阈值（未经校准）</label>
+          <input id="presenceThreshold" type="number" value="0.25" min="-1" max="1" step="0.01" />
+          <p class="small settings-intro">逐项比较名称原文与所有有效白底候选；规格不参与确认，阈值不是概率。</p>
+        </div>
       </section>
 
       <section>
-        <h2>配置</h2>
-        <label>输出目录</label>
-        <input id="outputDir" />
-        <label>SAM prompts</label>
-        <select id="samPromptPreset">
-          <option value="default">默认完整 prompts</option>
-          <option value="simple">简单模式：锤/工具</option>
-          <option value="hardware">五金工具模式</option>
-          <option value="custom">自定义</option>
-        </select>
-        <div class="row" style="margin-top:8px">
-          <input id="samPromptAdd" placeholder="添加 prompt，例如 hammer" />
-          <button id="addSamPrompt" class="secondary" type="button">添加</button>
-        </div>
-        <div id="samPromptList" class="prompt-list"></div>
-        <textarea id="samPrompts" style="display:none"></textarea>
-        <div class="row">
-          <div><label>SAM 阈值</label><input id="samThreshold" type="number" step="0.01" /></div>
-          <div><label>Mask 阈值</label><input id="samMaskThreshold" type="number" step="0.01" /></div>
-        </div>
-        <div class="row">
-          <div><label>最小面积</label><input id="minArea" type="number" step="0.001" /></div>
-          <div><label>最大面积</label><input id="maxArea" type="number" step="0.01" /></div>
-        </div>
-        <div class="row">
-          <div><label>SAM 长边</label><input id="samLongSide" type="number" step="64" /></div>
-          <div><label>重叠去重</label><input id="dedupeContainment" type="number" step="0.01" /></div>
-        </div>
-        <label>最多候选数（0 不限制）</label>
-        <input id="maxCandidates" type="number" step="1" />
-        <label>Qwen 模型目录</label>
-        <select id="qwenModelPreset">
-          <option value="F:\密集库\models\qwen\Qwen3-VL-2B-Instruct">Qwen3-VL-2B-Instruct</option>
-          <option value="F:\密集库\models\qwen\Qwen3.5-4B">Qwen3.5-4B</option>
-          <option value="custom">自定义路径</option>
-        </select>
-        <input id="qwenDir" />
-        <label for="classifierType">分类器</label>
-        <select id="classifierType"><option value="qwen">Qwen（本地 / API）</option><option value="mobileclip2">MobileCLIP2-S4 图文原型融合</option></select>
-        <label for="mobileclipDir">MobileCLIP2-S4 模型目录</label><input id="mobileclipDir" />
-        <label for="mobileclipAlpha">图像原型权重 α（文本权重为 1−α）</label><input id="mobileclipAlpha" type="number" min="0" max="1" step="0.05" value="0.5" />
-        <button id="buildPrototypes" type="button">构建 / 检查图文原型缓存</button><div id="prototypeStatus" class="small"></div>
-        <label for="qwenBackend">Qwen backend（仅 Qwen 分类使用）</label>
-        <select id="qwenBackend">
-          <option value="siliconflow">SiliconFlow API · Qwen3.6-35B-A3B</option>
-          <option value="transformers">Transformers int8 default</option>
-          <option value="vllm">vLLM faster, if installed</option>
-          <option value="auto">Auto: vLLM then Transformers</option>
-        </select>
-        <label>SiliconFlow model</label>
-        <input id="siliconflowModel" value="Qwen/Qwen3.6-35B-A3B" />
-        <label>SiliconFlow API base URL</label>
-        <input id="siliconflowBaseUrl" value="https://api.siliconflow.cn/v1" />
-        <label>SiliconFlow API Key <span class="badge" id="siliconflowKeyStatus">not configured</span></label>
-        <input id="siliconflowApiKey" type="password" autocomplete="off" placeholder="Enter once; it will not be saved to disk" />
-        <label class="row" style="justify-content:flex-start;margin-top:10px">
-          <input id="qwenThinking" type="checkbox" checked style="width:auto;flex:0" />
-          <span>开启 Qwen thinking</span>
-        </label>
-        <div class="row">
-          <button id="saveConfig" class="secondary">保存配置</button>
-          <button id="refreshStatus" class="secondary">状态</button>
-        </div>
+        <details id="advancedConfigDetails" class="settings-detail">
+          <summary style="font-size:14px;font-weight:700">模型、标注库与 SAM 分割设置</summary>
+          <label for="outputDir" style="margin-top:8px">输出目录</label>
+          <input id="outputDir" />
+
+          <div class="settings-group">
+            <h3>标注库与分类器</h3>
+            <div id="classifierChoice">
+              <label for="classifierType">分类器</label>
+              <select id="classifierType"><option value="mobileclip2">MobileCLIP2-S4 标注库分类</option><option value="qwen">Qwen（本地 / API）</option></select>
+            </div>
+            <p id="classifierHelp" class="small settings-intro"></p>
+
+            <div id="mobileclipSettings">
+              <label for="mobileclipDir">MobileCLIP2-S4 模型目录</label><input id="mobileclipDir" />
+              <label for="labelSheetPath">人工标注表（labeling_sheet.xlsx，更新后自动重建缓存）</label><input id="labelSheetPath" placeholder="data/labeling_sheet.xlsx" />
+              <label for="labelCropsDir">标注白底抠图目录</label><input id="labelCropsDir" placeholder="data/label_crops_white" />
+              <div class="settings-grid">
+                <div><label for="mobileclipLowConf">低置信度标记阈值</label><input id="mobileclipLowConf" type="number" min="0" max="1" step="0.01" value="0.75" /></div>
+                <div><label for="mobileclipLocBoost">同库位加权</label><input id="mobileclipLocBoost" type="number" min="0" max="0.5" step="0.01" value="0.05" /></div>
+              </div>
+              <div id="mobileclipFusionSettings">
+                <label for="mobileclipAlpha">图像原型权重 α（旧版图文回退用）</label><input id="mobileclipAlpha" type="number" min="0" max="1" step="0.05" value="0.5" />
+                <button id="buildPrototypes" class="secondary settings-action" type="button">构建 / 检查标注原型缓存</button><div id="prototypeStatus" class="small"></div>
+              </div>
+            </div>
+
+            <details id="qwenSettings" class="settings-detail">
+              <summary id="qwenSettingsSummary">Qwen 设置</summary>
+              <p id="qwenUsageNote" class="small backend-note"></p>
+              <label for="qwenBackend">Qwen 运行方式</label>
+              <select id="qwenBackend">
+                <option value="siliconflow">SiliconFlow API · Qwen3.6-35B-A3B</option>
+                <option value="transformers">本地 Transformers（int8）</option>
+                <option value="vllm">本地 vLLM（需安装）</option>
+                <option value="auto">本地自动选择（vLLM / Transformers）</option>
+              </select>
+              <div id="qwenLocalSettings">
+                <label for="qwenModelPreset">Qwen 模型目录</label>
+                <select id="qwenModelPreset">
+                  <option value="models/qwen/Qwen3-VL-2B-Instruct">Qwen3-VL-2B-Instruct</option>
+                  <option value="models/qwen/Qwen3.5-4B">Qwen3.5-4B</option>
+                  <option value="custom">自定义路径</option>
+                </select>
+                <input id="qwenDir" />
+              </div>
+              <div id="qwenApiSettings" hidden>
+                <label>SiliconFlow 模型</label>
+                <input id="siliconflowModel" value="Qwen/Qwen3.6-35B-A3B" />
+                <label>SiliconFlow API 地址</label>
+                <input id="siliconflowBaseUrl" value="https://api.siliconflow.cn/v1" />
+                <label>SiliconFlow API Key <span class="badge" id="siliconflowKeyStatus">not configured</span></label>
+                <input id="siliconflowApiKey" type="password" autocomplete="off" placeholder="输入后仅保存在服务进程中" />
+              </div>
+              <label class="row" style="justify-content:flex-start;margin-top:10px">
+                <input id="qwenThinking" type="checkbox" checked style="width:auto;flex:0" />
+                <span>开启 Qwen thinking</span>
+              </label>
+            </details>
+          </div>
+
+          <div class="settings-group">
+            <h3>SAM 分割设置</h3>
+            <p class="small settings-intro">所有模式共用这些分割设置。</p>
+            <label for="samPromptPreset">SAM 提示词</label>
+            <select id="samPromptPreset">
+              <option value="default">默认通用模式（设备 / 包装）</option>
+              <option value="legacy">原完整 prompts（兼容）</option>
+              <option value="simple">简单模式：锤/工具</option>
+              <option value="hardware">五金工具模式</option>
+              <option value="custom">自定义</option>
+            </select>
+            <div class="row prompt-entry" style="margin-top:8px">
+              <input id="samPromptAdd" placeholder="添加 prompt，例如 hammer" />
+              <button id="addSamPrompt" class="secondary" type="button">添加</button>
+            </div>
+            <div id="samPromptList" class="prompt-list"></div>
+            <textarea id="samPrompts" style="display:none"></textarea>
+            <details class="settings-detail">
+              <summary>高级分割参数</summary>
+              <div class="settings-grid">
+                <div><label>SAM 阈值</label><input id="samThreshold" type="number" step="0.01" /></div>
+                <div><label>Mask 阈值</label><input id="samMaskThreshold" type="number" step="0.01" /></div>
+                <div><label>最小面积（候选框占全图比例）</label><input id="minArea" type="number" min="0" max="1" step="0.0001" /></div>
+                <div><label>最大面积</label><input id="maxArea" type="number" step="0.01" /></div>
+                <div><label>SAM 长边</label><input id="samLongSide" type="number" step="64" /></div>
+                <div><label>重叠去重</label><input id="dedupeContainment" type="number" step="0.01" /></div>
+              </div>
+              <label>最多候选数（0 不限制）</label>
+              <input id="maxCandidates" type="number" step="1" />
+            </details>
+          </div>
+
+          <div class="row settings-actions">
+            <button id="saveConfig" class="secondary">保存配置</button>
+            <button id="refreshStatus" class="secondary">状态</button>
+          </div>
+        </details>
       </section>
 
       <section>
+        <details id="legacyCatalogDetails" class="settings-detail">
+          <summary id="catalogSectionTitle" style="font-size:13px;font-weight:600">盘库目录（旧版台账，仅 Qwen / 模拟清单使用）</summary>
+          <label style="margin-top:8px">Excel 路径</label>
+          <input id="catalogPath" />
+          <div class="drop" id="catalogDrop">拖拽 Excel 到这里，或点击选择<input id="catalogFile" type="file" accept=".xlsx,.xls" hidden /></div>
+          <label>Sheet</label>
+          <input id="sheetName" value="Sheet2" />
+          <button id="loadCatalog">导入 Excel</button>
+          <div class="small" id="catalogInfo"></div>
+          <div class="catalog-preview">
+            <table>
+              <thead>
+                <tr><th>行</th><th>名称</th><th>规格</th><th>数量</th><th>库位</th><th>库位照片</th></tr>
+              </thead>
+              <tbody id="catalogPreviewBody">
+                <tr><td colspan="6" class="small">目录加载中...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <section id="runSection">
         <h2>运行</h2>
         <div class="row">
           <button id="runSam">运行 SAM</button>
           <button id="runQwen">分类选中候选</button>
+          <button id="runPresence" hidden>匹配清单物品</button>
         </div>
-        <button id="runEndToEnd" style="width:100%;margin-top:8px">端到端识别</button>
+        <button id="runEndToEnd" style="width:100%;margin-top:8px">Qwen 端到端识别</button>
+        <div class="small settings-intro">端到端识别始终使用 Qwen，与候选分类器选择无关。</div>
         <button id="saveResults" style="width:100%;margin-top:8px">保存最终结果</button>
         <div class="status" id="runStatus"></div>
       </section>
     </aside>
 
     <div>
-      <section>
+      <section id="samPreviewSection">
         <h2>SAM 分割预览 <span class="badge" id="candidateCount">0 个候选</span></h2>
         <div class="preview-wrap">
           <div class="image-panel"><img id="mainPreview" alt="preview" /></div>
@@ -364,8 +673,146 @@
         </div>
       </section>
 
-      <section>
+      <section id="photoChangeResultSection" hidden>
+        <h2>固定机位照片变化对比</h2>
+        <details id="changeInputPreviewDetails" open class="settings-detail" style="margin-top:4px;margin-bottom:10px">
+          <summary>对比前原图与固定框确认（红框为预设区域）</summary>
+          <p class="small warn" style="margin:4px 0 8px">请先确认两张预览中的红框。高件可能遮挡或与邻层重叠；不能可靠比较时不会给出无变化结论。</p>
+          <div style="display:flex;gap:12px;flex-wrap:wrap">
+            <div style="flex:1;min-width:240px"><b>上次盘库</b><div style="position:relative"><img id="changeBeforePreview" style="display:block;width:100%" /><div id="changeBeforeRoi" style="position:absolute;border:3px solid red;box-sizing:border-box;pointer-events:none" hidden></div></div></div>
+            <div style="flex:1;min-width:240px"><b>最新采集</b><div style="position:relative"><img id="changeAfterPreview" style="display:block;width:100%" /><div id="changeAfterRoi" style="position:absolute;border:3px solid red;box-sizing:border-box;pointer-events:none" hidden></div></div></div>
+          </div>
+        </details>
+
+        <div id="changeHeroBanner" class="change-hero" data-status="idle">
+          <div class="change-hero-head">
+            <span id="changeStatusPill" class="change-status-pill">待对比</span>
+            <p id="changeSummary">请选择库位和两张照片并确认固定框。</p>
+          </div>
+          <div id="changeMetricStrip" class="change-metrics"></div>
+        </div>
+        <div id="changeAlertsBanner"></div>
+        <div id="changeCategoryCountsWrap" hidden style="margin:10px 0;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fafcff">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+            <b style="font-size:13px">标注库类别计数对比（上次盘库 vs 最新采集）</b>
+            <span id="changeCategoryCountsMeta" class="small"></span>
+          </div>
+          <div style="overflow:auto">
+            <table id="changeCategoryCountsTable" style="width:100%;font-size:12px">
+              <thead><tr><th>类别名称</th><th style="width:88px">上次数量</th><th style="width:88px">本次数量</th><th style="width:88px">变化</th><th style="width:110px">低置信度(前/后)</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <section id="changeCorrespondence" class="compare-workbench" hidden>
+          <div class="compare-toolbar">
+            <div class="seg-tabs" id="compareViewTabs">
+              <button type="button" class="seg-btn active" data-view="side">并排矢量联动</button>
+              <button type="button" class="seg-btn" data-view="swipe">卷帘滑块 ⇄</button>
+              <button type="button" class="seg-btn" data-view="blink">原地闪烁 / 叠印</button>
+            </div>
+            <div class="seg-tabs" id="compareFilterTabs">
+              <button type="button" class="seg-btn active" data-filter="all">全部</button>
+              <button type="button" class="seg-btn" data-filter="changes">疑似变化</button>
+              <button type="button" class="seg-btn" data-filter="pairs">已对应</button>
+              <button type="button" class="seg-btn" data-filter="uncertain">待复核</button>
+            </div>
+            <div class="compare-toggles">
+              <label><input type="checkbox" id="toggleLabels" /> 显示全部编号</label>
+              <label><input type="checkbox" id="toggleRoiOverlay" checked /> 显示范围框</label>
+              <label><input type="checkbox" id="toggleStaticImg" /> 算法静帧标注</label>
+            </div>
+          </div>
+
+          <div id="compareSideView">
+            <div class="compare-grid">
+              <div class="compare-pane">
+                <div class="compare-pane-head">
+                  <b>图 1：上次盘库（参考基准）</b>
+                  <a id="correspondBeforeLink" target="_blank" rel="noopener">查看静帧大图</a>
+                </div>
+                <div class="stage-box" id="stageBefore">
+                  <img id="correspondBefore" alt="上次盘库候选对应图" />
+                  <svg id="svgBefore" class="stage-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
+                  <div id="pinsBefore" class="stage-pins"></div>
+                </div>
+              </div>
+              <div class="compare-pane">
+                <div class="compare-pane-head">
+                  <b id="correspondAfterTitle">图 2：最新采集（已配准对齐）</b>
+                  <a id="correspondAfterLink" target="_blank" rel="noopener">查看静帧大图</a>
+                </div>
+                <div class="stage-box" id="stageAfter">
+                  <img id="correspondAfter" alt="最新采集候选对应图" />
+                  <svg id="svgAfter" class="stage-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
+                  <div id="pinsAfter" class="stage-pins"></div>
+                </div>
+              </div>
+            </div>
+            <div id="compareFocusBar" class="compare-focus-bar">
+              <span>提示：悬停或点击图中任意轮廓/下方卡片，可双向聚光对齐「上次盘库 ↔ 最新采集」同一物品。</span>
+            </div>
+          </div>
+
+          <div id="compareSwipeView" hidden>
+            <div class="swipe-stage" id="swipeStage" style="--swipe:50%">
+              <img id="swipeAfterImg" alt="最新采集对齐图" />
+              <div class="swipe-before-layer"><img id="swipeBeforeImg" alt="上次盘库原图" /></div>
+              <div class="swipe-divider"><div class="swipe-handle">⇄</div></div>
+              <span class="stage-corner-tag" style="left:10px">上次盘库</span>
+              <span class="stage-corner-tag" style="right:10px">最新采集（已配准）</span>
+            </div>
+            <div class="row" style="margin-top:8px;align-items:center">
+              <span class="small" style="flex:0 0 auto">上次 0%</span>
+              <input id="swipeRange" type="range" min="0" max="100" value="50" style="flex:1" />
+              <span class="small" style="flex:0 0 auto">100% 最新</span>
+            </div>
+          </div>
+
+          <div id="compareBlinkView" hidden>
+            <div class="blink-stage">
+              <img id="blinkBeforeImg" class="blink-base" alt="上次盘库" />
+              <img id="blinkAfterImg" class="blink-top" alt="最新采集（已配准）" style="opacity:0.5" />
+              <span id="blinkCornerTag" class="stage-corner-tag" style="left:10px">叠加 50%</span>
+            </div>
+            <div class="row" style="margin-top:8px;align-items:center;flex-wrap:wrap">
+              <button type="button" id="blinkShowBefore" class="secondary" style="flex:0 0 auto">仅看上次</button>
+              <button type="button" id="blinkShowAfter" class="secondary" style="flex:0 0 auto">仅看最新</button>
+              <button type="button" id="blinkAutoBtn" style="flex:0 0 auto">开始自动闪烁</button>
+              <span class="small" style="flex:0 0 auto;margin-left:8px">透明度叠印：</span>
+              <input id="blinkAlpha" type="range" min="0" max="100" value="50" style="flex:1;min-width:140px" />
+            </div>
+          </div>
+
+          <div id="changeChangesWrap" class="compare-cards-section" hidden>
+            <div class="compare-cards-title"><span>疑似变化对照（请重点复核）</span><span class="small" id="changeChangesCount"></span></div>
+            <div id="changeChangesCards" class="pair-cards-grid"></div>
+          </div>
+
+          <div class="compare-cards-section">
+            <div class="compare-cards-title"><span>一一对应物品（上次 ↔ 最新）</span><span class="small" id="changePairCount"></span></div>
+            <div id="changePairList" class="pair-cards-grid"></div>
+          </div>
+
+          <div id="changeUncertainWrap" class="compare-cards-section" hidden>
+            <div class="compare-cards-title"><span>待复核差异 / 单侧分割项</span><span class="small" id="changeUncertainCount"></span></div>
+            <div id="changeUncertainCards" class="pair-cards-grid"></div>
+          </div>
+
+          <details id="changeTechDetails" class="settings-detail" style="margin-top:12px">
+            <summary>查看技术参数、配准日志及静态标注图</summary>
+            <div id="changeDetails" style="margin-top:8px"></div>
+            <img id="changeAnnotation" style="max-width:100%;display:none;margin-top:8px;border-radius:6px" />
+            <p id="changeLegend" class="small">标注图：黄色为固定框，红色为旧候选，绿色为新候选；编号对应上方列表。</p>
+            <details id="changeCandidatesSection" hidden style="margin-top:8px"><summary>查看 SAM 全部白底候选素材</summary><div id="changeCandidates" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div></details>
+          </details>
+        </section>
+      </section>
+
+      <section id="classificationResultSection">
         <h2>最终分类结果</h2>
+        <div id="categoryCountSummary" style="margin-bottom:10px"></div>
         <div style="overflow:auto">
           <table id="resultTable">
             <thead>
@@ -378,6 +825,17 @@
                 <th>理由</th>
               </tr>
             </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+      <section id="presenceResultSection" hidden>
+        <h2>模拟清单匹配结果</h2>
+        <p id="presenceSummary" class="small">先获取或填写模拟清单，对当前图片运行 SAM，再匹配清单物品。</p>
+        <p class="small warn">相似候选仅供复核；未检出不代表不存在。规格与数量均未确认，清单外物品暂不检测。</p>
+        <div style="overflow:auto">
+          <table id="presenceTable">
+            <thead><tr><th>物品名称</th><th>规格（未确认）</th><th>匹配状态</th><th>最高相似度</th><th>候选证据</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -403,9 +861,16 @@
     let samBusy = false;
     let qwenBusy = false;
     let endToEndBusy = false;
+    let displayedClassifier = null;
+    let presenceResult = null;
+    let changePresets = {};
+    let changeBusy = false;
+    let batchLocationsMap = {};
+    let resolvedChangePaths = {before_path: "", after_path: "", before_depth_path: "", after_depth_path: ""};
 
     const SAM_PROMPT_PRESETS = {
-      default: ["tool", "industrial tool", "hardware", "hammer", "wrench", "hex key", "allen wrench", "L shaped hex key", "metal tool", "shackle", "sling", "connector", "gauge", "screw", "cleaner"],
+      default: ["equipment", "package"],
+      legacy: ["tool", "industrial tool", "hardware", "hammer", "wrench", "hex key", "allen wrench", "L shaped hex key", "metal tool", "shackle", "sling", "connector", "gauge", "screw", "cleaner"],
       simple: ["hammer", "sledgehammer", "tool"],
       hardware: ["tool", "hardware", "hammer", "wrench", "hex key", "allen wrench", "L shaped hex key", "metal tool", "shackle", "connector"]
     };
@@ -419,13 +884,962 @@
     }
 
     function updateRunButtons() {
-      const anyBusy = samBusy || qwenBusy || endToEndBusy;
+      const anyBusy = samBusy || qwenBusy || endToEndBusy || changeBusy;
       $("runSam").disabled = anyBusy;
       $("runQwen").disabled = anyBusy;
+      $("runPresence").disabled = anyBusy;
       $("runEndToEnd").disabled = anyBusy;
+      $("recognitionMode").disabled = anyBusy;
+      $("loadMockInventory").disabled = anyBusy;
+      $("runPhotoChange").disabled = anyBusy || !!changePresets[$("changeLocation").value]?.unavailable_reason;
+      ["changeLocation", "changeBefore", "changeAfter", "changeConfirm", "changeContinue", "changeImportMode", "changeBeforeDir", "changeAfterDir", "resolveChangeDirs", "imageImportMode", "batchDirPath", "scanBatchDir", "batchLocationSelect", "loadBatchLocation"].forEach(id => { if ($(id)) $(id).disabled = anyBusy; });
+      $("runPhotoChange").textContent = changeBusy ? "对比中…" : "开始照片对比";
+      $("loadImage").disabled = anyBusy;
+      $("loadCatalog").disabled = anyBusy;
+      $("saveConfig").disabled = anyBusy;
+      ["inventoryLocation", "mockInventoryJson", "presenceThreshold"].forEach(id => $(id).disabled = anyBusy);
       $("runSam").textContent = samBusy ? "SAM 运行中..." : "运行 SAM";
       $("runQwen").textContent = qwenBusy ? "分类中..." : "分类选中候选";
-      $("runEndToEnd").textContent = endToEndBusy ? "端到端识别中..." : "端到端识别";
+      $("runPresence").textContent = qwenBusy ? "匹配中..." : "匹配清单物品";
+      $("runEndToEnd").textContent = endToEndBusy ? "Qwen 端到端识别中..." : "Qwen 端到端识别";
+    }
+
+    function syncClassifierSettings() {
+      const isPresence = $("recognitionMode").value === "presence";
+      const isChange = $("recognitionMode").value === "photo_change";
+      const classifier = $("classifierType").value;
+      const isMobileClip = classifier === "mobileclip2";
+      const displayKey = isPresence ? "presence" : classifier;
+      $("classifierChoice").hidden = isPresence || isChange;
+      $("mobileclipSettings").hidden = isChange || (!isMobileClip && !isPresence);
+      $("mobileclipFusionSettings").hidden = isPresence;
+      $("classifierHelp").textContent = isPresence
+        ? "清单匹配使用 MobileCLIP2 对物品名称原文和全部有效 SAM 白底候选逐项比较，不调用 Qwen。"
+        : isMobileClip
+        ? "使用 MobileCLIP2 对 SAM 候选进行图文原型匹配，不会自动调用 Qwen。"
+        : "使用 Qwen 对 SAM 候选进行分类；可选择本地模型或 API。";
+      $("qwenSettingsSummary").textContent = (isMobileClip || isPresence) ? "Qwen 端到端设置（可选）" : "Qwen 分类与端到端设置";
+      $("qwenUsageNote").textContent = (isMobileClip || isPresence)
+        ? "仅供 Qwen 端到端识别使用，不影响当前 MobileCLIP2 匹配。"
+        : "以下设置同时用于 Qwen 候选分类和 Qwen 端到端识别。";
+      if (displayedClassifier !== displayKey) {
+        $("qwenSettings").open = !isMobileClip && !isPresence;
+        displayedClassifier = displayKey;
+      }
+      syncQwenBackendSettings();
+      if (isChange) { $("qwenSettings").hidden = true; $("classifierHelp").textContent = "使用 SAM 和 MobileCLIP2 图像特征比较；不调用 Qwen。"; }
+      else $("qwenSettings").hidden = false;
+    }
+
+    function syncDepthUi() {
+      const manualSingle = !$("imageImportMode") || $("imageImportMode").value === "manual";
+      const manualChange = !$("changeImportMode") || $("changeImportMode").value === "manual";
+      if ($("depthInputGroup")) $("depthInputGroup").hidden = !$("useDepthRoi").checked || !manualSingle;
+      if ($("changeDepthGroup")) $("changeDepthGroup").hidden = !$("changeUseDepthRoi").checked || !manualChange;
+    }
+
+    function syncImageImportMode() {
+      const isBatch = $("imageImportMode")?.value === "batch";
+      if ($("batchImagePanel")) $("batchImagePanel").hidden = !isBatch;
+      if ($("manualImagePanel")) $("manualImagePanel").hidden = isBatch;
+      syncDepthUi();
+    }
+
+    function syncChangeImportMode() {
+      const isBatch = $("changeImportMode")?.value === "batch";
+      if ($("changeBatchPanel")) $("changeBatchPanel").hidden = !isBatch;
+      if ($("changeManualPanel")) $("changeManualPanel").hidden = isBatch;
+      syncDepthUi();
+      if (isBatch && ($("changeBeforeDir").value.trim() || $("changeAfterDir").value.trim()) && $("changeLocation").value) {
+        resolvePhotoChangeDirs();
+      }
+    }
+
+    async function scanBatchDirectory(autoLoadSelected = false) {
+      const batchDir = $("batchDirPath").value.trim();
+      if (!batchDir) {
+        $("batchDirInfo").textContent = "请先填写批次目录路径";
+        return;
+      }
+      $("batchDirInfo").textContent = "正在扫描目录...";
+      try {
+        const data = await api("/api/batch/scan", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({batch_dir: batchDir}),
+        });
+        batchLocationsMap = {};
+        const sel = $("batchLocationSelect");
+        const prev = sel.value;
+        (data.locations || []).forEach(item => { batchLocationsMap[item.location] = item; });
+        if (!data.locations?.length) {
+          sel.innerHTML = '<option value="">未发现库位图片</option>';
+          $("batchDirInfo").textContent = `扫描完成：${data.resolved_dir} 中未找到库位图片`;
+          return;
+        }
+        sel.innerHTML = data.locations.map(item =>
+          `<option value="${escapeHtml(item.location)}">${escapeHtml(item.location)} · 第${escapeHtml(item.layer)}层${item.has_depth ? "（含Depth）" : "（仅RGB）"}</option>`
+        ).join("");
+        if (prev && batchLocationsMap[prev]) sel.value = prev;
+        else if (batchLocationsMap["2.1.1"]) sel.value = "2.1.1";
+        $("batchDirInfo").textContent = `已识别 ${data.count} 个库位（其中 ${data.depth_count} 个含配对 Depth）`;
+        if (autoLoadSelected && sel.value) {
+          await loadSelectedBatchLocation();
+        }
+      } catch (err) {
+        $("batchDirInfo").textContent = "读取目录失败：" + err.message;
+      }
+    }
+
+    async function loadSelectedBatchLocation() {
+      const loc = $("batchLocationSelect").value;
+      const item = batchLocationsMap[loc];
+      if (!item) {
+        status("请先读取目录并选择有效库位");
+        return;
+      }
+      $("imagePath").value = item.rgb_path || "";
+      $("depthPath").value = ($("useDepthRoi").checked && item.depth_path) ? item.depth_path : "";
+      if ($("inventoryLocation")) {
+        $("inventoryLocation").value = item.location;
+        clearPresenceResult();
+      }
+      await loadImage();
+    }
+
+    async function resolvePhotoChangeDirs() {
+      const location = $("changeLocation").value;
+      const beforeDir = $("changeBeforeDir").value.trim();
+      const afterDir = $("changeAfterDir").value.trim();
+      if (!location) return;
+      if (!beforeDir && !afterDir) {
+        $("changeDirMatchInfo").textContent = "请填写上次盘库目录或最新采集目录路径";
+        return;
+      }
+      $("changeDirMatchInfo").textContent = `正在按库位 ${location} 匹配图片与 Depth...`;
+      try {
+        const data = await api("/api/photo-change/resolve-dirs", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({
+            location,
+            before_dir: beforeDir,
+            after_dir: afterDir,
+            use_depth_roi: $("changeUseDepthRoi").checked,
+          }),
+        });
+        resolvedChangePaths = {
+          before_path: data.before.found ? data.before.rgb_path : "",
+          after_path: data.after.found ? data.after.rgb_path : "",
+          before_depth_path: (data.before.found && data.before.has_depth) ? data.before.depth_path : "",
+          after_depth_path: (data.after.found && data.after.has_depth) ? data.after.depth_path : "",
+        };
+        const setSidePreview = (side, info) => {
+          const img = $("change" + side + "Preview");
+          if (img.dataset.objectUrl) { URL.revokeObjectURL(img.dataset.objectUrl); delete img.dataset.objectUrl; }
+          if (info.found && info.image_url) img.src = info.image_url;
+          else img.removeAttribute("src");
+        };
+        setSidePreview("Before", data.before);
+        setSidePreview("After", data.after);
+        refreshChangeRoi(true);
+        const fmtSide = (label, info) => info.found
+          ? `${label}: ${info.rgb_name}${info.has_depth ? ` + Depth(${info.depth_name})` : "（无Depth）"}`
+          : `${label}: 未找到（${info.error || ""}）`;
+        $("changeDirMatchInfo").textContent = `${fmtSide("图1", data.before)} | ${fmtSide("图2", data.after)}`;
+      } catch (err) {
+        $("changeDirMatchInfo").textContent = "目录匹配失败：" + err.message;
+      }
+    }
+
+    function syncRecognitionMode() {
+      const isPresence = $("recognitionMode").value === "presence";
+      const isChange = $("recognitionMode").value === "photo_change";
+      if (!isChange) stopBlinkTimer();
+      $("catalogSectionTitle").textContent = isChange ? "盘库目录" : "目录与图片";
+      $("singleImageSection").hidden = isChange;
+      $("runSection").hidden = isChange;
+      $("inventoryModeSettings").hidden = !isPresence;
+      $("photoChangeSettings").hidden = !isChange;
+      $("runSam").hidden = isChange;
+      $("runQwen").hidden = isPresence || isChange;
+      $("runPresence").hidden = !isPresence;
+      $("saveResults").hidden = isPresence || isChange;
+      $("runEndToEnd").hidden = isChange;
+      $("samPreviewSection").hidden = isChange;
+      $("photoChangeResultSection").hidden = !isChange;
+      $("classificationResultSection").hidden = isPresence || isChange;
+      $("presenceResultSection").hidden = !isPresence;
+      syncClassifierSettings();
+      syncImageImportMode();
+      syncChangeImportMode();
+      if (isChange && !Object.keys(changePresets).length) loadChangePresets();
+    }
+
+    async function loadChangePresets() {
+      try {
+        const data = await api('/api/photo-change/presets');
+        changePresets = {...(data.depth_locations || {}), ...(data.locations || {})};
+        const keys = Object.keys(changePresets).sort((a, b) => {
+          const pa = a.split('.').map(Number), pb = b.split('.').map(Number);
+          return (pa[0] - pb[0]) || (pa[1] - pb[1]) || (pa[2] - pb[2]);
+        });
+        $("changeLocation").innerHTML = keys.map(x => {
+          const tag = changePresets[x].review_warning
+            ? '（注意参考图截断）'
+            : (changePresets[x].depth_only_reference ? '（无Excel参考图）' : '');
+          return `<option value="${escapeHtml(x)}">${escapeHtml(x)} · 第${escapeHtml(x.split('.')[1])}层${tag}</option>`;
+        }).join('');
+        if (changePresets["2.1.1"]) $("changeLocation").value = "2.1.1";
+        refreshChangeRoi(); await loadChangeHistory();
+        if ($("changeImportMode")?.value === "batch" && ($("changeBeforeDir").value.trim() || $("changeAfterDir").value.trim())) {
+          await resolvePhotoChangeDirs();
+        }
+      } catch(e) { $("changeSummary").textContent = '加载固定框失败：' + e.message; }
+    }
+    let currentChangeResult = null;
+    const compareUi = {
+      view: "side",
+      filter: "all",
+      hoveredKey: null,
+      lockedKey: null,
+      showLabels: false,
+      showRoi: true,
+      staticImg: false,
+      blinkTimer: null,
+      blinkShowAfter: false,
+      swipePct: 50,
+      model: null,
+      eventsBound: false,
+    };
+    const STATUS_META = {
+      changes: { label: "发现疑似变化", pill: "需重点复核" },
+      needs_review: { label: "存在待复核差异", pill: "待人工确认" },
+      no_observed_change: { label: "未发现明显变化", pill: "画面一致" },
+      unreliable: { label: "无法可靠比较", pill: "配准/候选受限" },
+    };
+
+    function stopBlinkTimer() {
+      if (compareUi.blinkTimer) { clearInterval(compareUi.blinkTimer); compareUi.blinkTimer = null; }
+      const btn = $("blinkAutoBtn");
+      if (btn) btn.textContent = "开始自动闪烁";
+    }
+
+    function refreshChangeRoi(openPreview = false) {
+      const p = changePresets[$("changeLocation").value];
+      $("changeLocationNotice").textContent = p?.review_warning
+        ? ('注意：' + p.review_warning + '；请确认固定框。')
+        : (p?.depth_note ? ('提示：' + p.depth_note) : '请确认该固定框与实际拍摄机位、层数一致。');
+      for (const side of ['Before','After']) {
+        const box = $('change'+side+'Roi'); const img = $('change'+side+'Preview');
+        box.hidden = !p || !img.getAttribute('src');
+        if (p) { const [x1,y1,x2,y2]=p.roi; Object.assign(box.style,{left:(x1*100)+'%',top:(y1*100)+'%',width:((x2-x1)*100)+'%',height:((y2-y1)*100)+'%'}); }
+      }
+      if (openPreview && $("changeInputPreviewDetails")) $("changeInputPreviewDetails").open = true;
+      $("changeConfirm").checked = false;
+      updateRunButtons();
+    }
+    function previewChangeFile(side) {
+      const input = $('change'+side), img = $('change'+side+'Preview');
+      if (img.dataset.objectUrl) URL.revokeObjectURL(img.dataset.objectUrl);
+      if (input.files[0]) { img.dataset.objectUrl=URL.createObjectURL(input.files[0]); img.src=img.dataset.objectUrl; }
+      else { img.removeAttribute('src'); delete img.dataset.objectUrl; }
+      refreshChangeRoi(true);
+    }
+    async function loadChangeHistory() {
+      const location = $("changeLocation").value; if (!location) return;
+      $("changeHistory").innerHTML = '<option value="">加载中...</option>';
+      try { const data=await api('/api/photo-change/history?location='+encodeURIComponent(location));
+        $("changeHistory").innerHTML = '<option value="">请选择记录</option>' + data.records.map(r=>`<option value="${escapeHtml(r.id)}">${escapeHtml(r.created_at)} · ${escapeHtml(r.message)}</option>`).join('');
+      } catch(e) { $("changeHistory").innerHTML = '<option value="">读取失败</option>'; $("changeSummary").textContent='读取历史失败：'+e.message; }
+    }
+
+    function resolveImageDims(r) {
+      if (Array.isArray(r.image_size) && r.image_size.length === 2 && r.image_size[0] > 0 && r.image_size[1] > 0) {
+        return r.image_size;
+      }
+      if (Array.isArray(r.depth_roi?.rgb_shape) && r.depth_roi.rgb_shape.length === 2) {
+        return [r.depth_roi.rgb_shape[1], r.depth_roi.rgb_shape[0]];
+      }
+      const imgEl = $("correspondBefore");
+      if (imgEl && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+        return [imgEl.naturalWidth, imgEl.naturalHeight];
+      }
+      const all = [...(r.candidates?.before || []), ...(r.candidates?.after || [])];
+      const maxX = Math.max(1000, ...all.map(c => c.box?.[2] || 0));
+      const maxY = Math.max(750, ...all.map(c => c.box?.[3] || 0));
+      return [maxX, maxY];
+    }
+
+    function buildCompareModel(r) {
+      const lookup = new Map([...(r.candidates?.before || []), ...(r.candidates?.after || [])].map(c => [c.id, c]));
+      const entities = new Map();
+      const itemToKey = new Map();
+      const changeList = (r.changes || []).map((c, idx) => {
+        const ekey = `change:${idx}`;
+        const color = c.kind === "疑似移除" ? "#ef4444" : (c.kind === "疑似新增" ? "#16a34a" : "#f59e0b");
+        const tag = c.kind === "疑似移除" ? `-${idx + 1}` : (c.kind === "疑似新增" ? `+${idx + 1}` : `⇄${idx + 1}`);
+        const bIds = c.before_id ? [c.before_id] : [];
+        const aIds = c.after_id ? [c.after_id] : [];
+        [...bIds, ...aIds].forEach(id => itemToKey.set(id, ekey));
+        const depthTxt = c.depth_diff_mm != null ? `深度差 ${Math.round(c.depth_diff_mm)} mm` : "";
+        const simTxt = c.similarity != null ? `相似度 ${(c.similarity * 100).toFixed(1)}%` : "";
+        const info = {
+          ekey, cat: "changes", kind: c.kind, color, tag, change: c, beforeIds: bIds, afterIds: aIds,
+          summary: [c.kind, depthTxt, simTxt, "请人工复核"].filter(Boolean).join(" · "),
+        };
+        entities.set(ekey, info);
+        return info;
+      });
+
+      const pairList = (r.correspondence_pairs || []).map((p, idx) => {
+        const ekey = `pair:${idx}`;
+        const bIds = p.before_id ? [p.before_id] : [];
+        const aIds = p.after_id ? [p.after_id] : [];
+        if (p.before_id && !itemToKey.has(p.before_id)) itemToKey.set(p.before_id, ekey);
+        if (p.after_id && !itemToKey.has(p.after_id)) itemToKey.set(p.after_id, ekey);
+        const simTxt = p.similarity != null ? `${(p.similarity * 100).toFixed(1)}%` : "—";
+        const iouTxt = p.mask_iou != null ? Number(p.mask_iou).toFixed(2) : "—";
+        const stageTag = p.match_stage === "secondary" ? " · 二次匹配" : (p.match_stage === "same_spot" ? " · 同位补齐" : "");
+        const info = {
+          ekey, cat: "pairs", color: p.color || "#0ea5e9", tag: p.label, pair: p, beforeIds: bIds, afterIds: aIds,
+          summary: `${p.label}${stageTag} · 图像相似度 ${simTxt} · 轮廓重叠 IoU ${iouTxt}`,
+        };
+        entities.set(ekey, info);
+        return info;
+      });
+
+      const uncertainList = (r.uncertainties || []).map((u, idx) => {
+        const ekey = `uncertain:${idx}`;
+        const bIds = (u.before_ids || []).filter(Boolean);
+        const aIds = (u.after_ids || []).filter(Boolean);
+        [...bIds, ...aIds].forEach(id => { if (!itemToKey.has(id)) itemToKey.set(id, ekey); });
+        const info = {
+          ekey, cat: "uncertain", color: "#f59e0b", tag: `?${idx + 1}`, uncertain: u, beforeIds: bIds, afterIds: aIds,
+          summary: `待复核：${u.reason || "对应不确定"}（涉及 ${[...bIds, ...aIds].join("、") || "—"}）`,
+        };
+        entities.set(ekey, info);
+        return info;
+      });
+
+      return { lookup, entities, itemToKey, changeList, pairList, uncertainList };
+    }
+
+    function candidatePolygons(item, w, h) {
+      if (Array.isArray(item?.contours) && item.contours.length) return item.contours;
+      if (Array.isArray(item?.box) && item.box.length === 4 && w > 0 && h > 0) {
+        const [x1, y1, x2, y2] = item.box;
+        return [[[x1 / w, y1 / h], [x2 / w, y1 / h], [x2 / w, y2 / h], [x1 / w, y2 / h]]];
+      }
+      return [];
+    }
+
+    function renderSideVectorStage(r, model, side) {
+      const svg = $(side === "before" ? "svgBefore" : "svgAfter");
+      const pins = $(side === "before" ? "pinsBefore" : "pinsAfter");
+      const items = r.candidates?.[side] || [];
+      const [w, h] = resolveImageDims(r);
+      const canVector = !compareUi.staticImg && Boolean(r.urls?.before && (r.urls?.aligned || r.urls?.after)) && items.some(c => Array.isArray(c.box));
+      svg.style.display = canVector ? "block" : "none";
+      pins.style.display = canVector ? "block" : "none";
+      if (!canVector) {
+        svg.innerHTML = "";
+        pins.innerHTML = "";
+        return;
+      }
+
+      const svgParts = [];
+      const pinParts = [];
+      if (compareUi.showRoi) {
+        if (Array.isArray(r.roi_contours) && r.roi_contours.length) {
+          r.roi_contours.forEach(poly => {
+            const pts = poly.map(([px, py]) => `${(px * 1000).toFixed(1)},${(py * 1000).toFixed(1)}`).join(" ");
+            svgParts.push(`<polygon points="${pts}" fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="7 5" opacity="0.85" vector-effect="non-scaling-stroke" />`);
+          });
+        } else if (Array.isArray(r.roi) && r.roi.length === 4) {
+          const [rx1, ry1, rx2, ry2] = r.roi;
+          svgParts.push(`<rect x="${(rx1*1000).toFixed(1)}" y="${(ry1*1000).toFixed(1)}" width="${((rx2-rx1)*1000).toFixed(1)}" height="${((ry2-ry1)*1000).toFixed(1)}" fill="none" stroke="#facc15" stroke-width="2" stroke-dasharray="7 5" opacity="0.85" vector-effect="non-scaling-stroke" />`);
+        }
+      }
+
+      const ordered = items.filter(c => !c.absorbed_fragment).map(c => {
+        const ekey = model.itemToKey.get(c.id) || `uncertain:orphan_${c.id}`;
+        const ent = model.entities.get(ekey) || { ekey, cat: "uncertain", color: "#94a3b8", tag: c.id.split("_").pop() };
+        return { item: c, ent };
+      }).sort((a, b) => {
+        const rank = { uncertain: 0, pairs: 1, changes: 2 };
+        return (rank[a.ent.cat] || 0) - (rank[b.ent.cat] || 0);
+      });
+
+      for (const { item, ent } of ordered) {
+        if (compareUi.filter !== "all" && ent.cat !== compareUi.filter) continue;
+        const polys = candidatePolygons(item, w, h);
+        if (!polys.length) continue;
+        const isChange = ent.cat === "changes";
+        const isUncert = ent.cat === "uncertain";
+        const baseWidth = isChange ? 3.2 : (isUncert ? 1.8 : 2.2);
+        const fillOp = isChange ? 0.16 : (isUncert ? 0.03 : 0.07);
+        const dash = isUncert ? ' stroke-dasharray="6 4"' : "";
+        const catName = item.category_name || "";
+        svgParts.push(`<g class="stage-item" data-ekey="${escapeHtml(ent.ekey)}" data-cat="${escapeHtml(ent.cat)}" data-catname="${escapeHtml(catName)}">`);
+        for (const poly of polys) {
+          const pts = poly.map(([px, py]) => `${(px * 1000).toFixed(1)},${(py * 1000).toFixed(1)}`).join(" ");
+          svgParts.push(`<polygon class="stage-shape" points="${pts}" fill="${escapeHtml(ent.color)}" fill-opacity="${fillOp}" stroke="${escapeHtml(ent.color)}" stroke-width="${baseWidth}"${dash} />`);
+        }
+        svgParts.push("</g>");
+
+        if (Array.isArray(item.box) && item.box.length === 4) {
+          const leftPct = Math.max(0.5, Math.min(92, (item.box[0] / w) * 100));
+          const topPct = Math.max(5, Math.min(97, (item.box[1] / h) * 100));
+          const alwaysVis = compareUi.showLabels || isChange;
+          const pinText = catName ? `${ent.tag} ${catName}` : ent.tag;
+          pinParts.push(`<div class="stage-pin${alwaysVis ? " pin-visible" : ""}" data-ekey="${escapeHtml(ent.ekey)}" data-catname="${escapeHtml(catName)}" style="left:${leftPct.toFixed(2)}%;top:${topPct.toFixed(2)}%;background:${escapeHtml(ent.color)};opacity:${alwaysVis ? "1" : "0"}">${escapeHtml(pinText)}</div>`);
+        }
+      }
+
+      // Project single-side changes & uncertainties as dashed reference outlines onto the opposite aligned view.
+      for (const ent of model.entities.values()) {
+        if (compareUi.filter !== "all" && ent.cat !== compareUi.filter) continue;
+        const needGhost = (side === "before" && ent.beforeIds.length === 0 && ent.afterIds.length > 0) ||
+                          (side === "after" && ent.afterIds.length === 0 && ent.beforeIds.length > 0);
+        if (!needGhost) continue;
+        const oppId = side === "before" ? ent.afterIds[0] : ent.beforeIds[0];
+        const oppItem = model.lookup.get(oppId);
+        const polys = candidatePolygons(oppItem, w, h);
+        if (!polys.length) continue;
+        const isChange = ent.cat === "changes";
+        svgParts.push(`<g class="stage-item stage-ghost" data-ekey="${escapeHtml(ent.ekey)}" data-cat="${escapeHtml(ent.cat)}" style="opacity:${isChange ? '0.78' : '0'}">`);
+        for (const poly of polys) {
+          const pts = poly.map(([px, py]) => `${(px * 1000).toFixed(1)},${(py * 1000).toFixed(1)}`).join(" ");
+          svgParts.push(`<polygon class="stage-shape" points="${pts}" fill="${escapeHtml(ent.color)}" fill-opacity="0.06" stroke="${escapeHtml(ent.color)}" stroke-width="2.6" stroke-dasharray="8 5" />`);
+        }
+        svgParts.push("</g>");
+        if (Array.isArray(oppItem.box) && oppItem.box.length === 4) {
+          const leftPct = Math.max(0.5, Math.min(86, (oppItem.box[0] / w) * 100));
+          const topPct = Math.max(5, Math.min(97, (oppItem.box[1] / h) * 100));
+          pinParts.push(`<div class="stage-pin${isChange ? " pin-visible" : ""}" data-ekey="${escapeHtml(ent.ekey)}" style="left:${leftPct.toFixed(2)}%;top:${topPct.toFixed(2)}%;background:${escapeHtml(ent.color)};opacity:${isChange ? "0.9" : "0"}">${escapeHtml(ent.tag)} 原位对照</div>`);
+        }
+      }
+      svg.innerHTML = svgParts.join("");
+      pins.innerHTML = pinParts.join("");
+    }
+
+    function applyCompareHighlight() {
+      const key = compareUi.hoveredKey || compareUi.lockedKey;
+      const selCat = !key ? (compareUi.selectedCategory || null) : null;
+      const activeMode = Boolean(key || selCat);
+      const focusBar = $("compareFocusBar");
+      const updateGroup = root => {
+        if (!root) return;
+        root.querySelectorAll("[data-ekey]").forEach(el => {
+          const k = el.getAttribute("data-ekey");
+          const cn = el.getAttribute("data-catname") || "";
+          const isMatch = key ? (k === key) : (selCat ? (cn === selCat) : false);
+          if (el.classList.contains("stage-pin")) {
+            const basePin = el.classList.contains("pin-visible");
+            el.style.opacity = activeMode ? (isMatch ? "1" : "0") : (basePin ? "1" : "0");
+            el.style.transform = isMatch ? "translate(0, -108%) scale(1.12)" : "translate(0, -100%)";
+            el.style.zIndex = isMatch ? "3" : "1";
+          } else if (el.classList.contains("stage-item")) {
+            const isGhost = el.classList.contains("stage-ghost");
+            const cat = el.getAttribute("data-cat");
+            el.style.opacity = activeMode ? (isMatch ? "1" : (isGhost ? "0" : "0.18")) : (isGhost ? (cat === "changes" ? "0.78" : "0") : "1");
+            el.querySelectorAll(".stage-shape").forEach(sh => {
+              if (isMatch) {
+                sh.setAttribute("fill-opacity", isGhost ? "0.14" : "0.28");
+                sh.setAttribute("stroke-width", "4.0");
+              } else {
+                sh.setAttribute("fill-opacity", isGhost ? "0.06" : (cat === "changes" ? "0.16" : (cat === "uncertain" ? "0.03" : "0.07")));
+                sh.setAttribute("stroke-width", isGhost ? "2.6" : (cat === "changes" ? "3.2" : (cat === "uncertain" ? "1.8" : "2.2")));
+              }
+            });
+          } else {
+            el.classList.toggle("active", Boolean(isMatch));
+          }
+        });
+      };
+      updateGroup($("svgBefore"));
+      updateGroup($("svgAfter"));
+      updateGroup($("pinsBefore"));
+      updateGroup($("pinsAfter"));
+      updateGroup($("changeChangesCards"));
+      updateGroup($("changePairList"));
+      updateGroup($("changeUncertainCards"));
+
+      if ($("changeCategoryCountsTable")) {
+        $("changeCategoryCountsTable").querySelectorAll("tbody tr[data-catname]").forEach(tr => {
+          const isSel = Boolean(compareUi.selectedCategory && tr.getAttribute("data-catname") === compareUi.selectedCategory);
+          tr.style.background = isSel ? "#e0f2fe" : "";
+          tr.style.outline = isSel ? "1px solid #0284c7" : "";
+        });
+      }
+
+      if (!focusBar) return;
+      if (key && compareUi.model?.entities.has(key)) {
+        const ent = compareUi.model.entities.get(key);
+        const lockBadge = compareUi.lockedKey === key ? '<span class="badge">已锁定</span> ' : "";
+        const clearBtn = compareUi.lockedKey ? '<button type="button" class="secondary" id="clearCompareLockBtn" style="padding:2px 8px;font-size:12px">取消锁定</button>' : "";
+        focusBar.innerHTML = `<span>${lockBadge}<b style="color:${escapeHtml(ent.color)}">●</b> ${escapeHtml(ent.summary)}</span>${clearBtn}`;
+        $("clearCompareLockBtn")?.addEventListener("click", () => { compareUi.lockedKey = null; compareUi.hoveredKey = null; applyCompareHighlight(); });
+      } else if (selCat) {
+        focusBar.innerHTML = `<span><span class="badge">已筛选类别</span> <b>${escapeHtml(selCat)}</b>（图中已高亮该类别全部物品）</span><button type="button" class="secondary" id="clearCatHighlightBtn" style="padding:2px 8px;font-size:12px">清除类别高亮</button>`;
+        $("clearCatHighlightBtn")?.addEventListener("click", () => { compareUi.selectedCategory = null; applyCompareHighlight(); });
+      } else {
+        focusBar.innerHTML = '<span>提示：悬停或点击图中任意轮廓或下方卡片，可双向同步聚光高亮「上次盘库 ↔ 最新采集」同位物品。</span>';
+      }
+    }
+
+    function setCompareView(view) {
+      compareUi.view = view;
+      if (view !== "blink") stopBlinkTimer();
+      $("compareViewTabs")?.querySelectorAll("[data-view]").forEach(btn => btn.classList.toggle("active", btn.dataset.view === view));
+      if ($("compareSideView")) $("compareSideView").hidden = view !== "side";
+      if ($("compareSwipeView")) $("compareSwipeView").hidden = view !== "swipe";
+      if ($("compareBlinkView")) $("compareBlinkView").hidden = view !== "blink";
+      if ($("compareFilterTabs")) $("compareFilterTabs").style.display = view === "side" ? "inline-flex" : "none";
+    }
+
+    function setSwipePosition(pct) {
+      compareUi.swipePct = Math.max(0, Math.min(100, Number(pct)));
+      $("swipeStage")?.style.setProperty("--swipe", compareUi.swipePct.toFixed(1) + "%");
+      if ($("swipeRange")) $("swipeRange").value = Math.round(compareUi.swipePct);
+    }
+
+    function renderPatchCanvases(r) {
+      const canvases = Array.from(document.querySelectorAll("#photoChangeResultSection canvas[data-patch-side]"));
+      if (!canvases.length) return;
+      const beforeUrl = r.urls?.before || "";
+      const afterUrl = r.urls?.aligned || r.urls?.after || r.urls?.correspond_after || "";
+      const [refW, refH] = resolveImageDims(r);
+      const loadImg = url => new Promise(resolve => {
+        if (!url) return resolve(null);
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
+      Promise.all([loadImg(beforeUrl), loadImg(afterUrl)]).then(([imgB, imgA]) => {
+        canvases.forEach(canvas => {
+          const side = canvas.dataset.patchSide;
+          const rawBox = (canvas.dataset.box || "").split(",").map(Number);
+          const srcImg = side === "before" ? imgB : imgA;
+          if (!srcImg || rawBox.length !== 4 || rawBox.some(Number.isNaN)) return;
+          const sxScale = srcImg.naturalWidth / Math.max(1, refW);
+          const syScale = srcImg.naturalHeight / Math.max(1, refH);
+          const bx1 = rawBox[0] * sxScale, by1 = rawBox[1] * syScale;
+          const bx2 = rawBox[2] * sxScale, by2 = rawBox[3] * syScale;
+          const bw = Math.max(10, bx2 - bx1), bh = Math.max(10, by2 - by1);
+          const pad = Math.round(Math.max(bw, bh) * 0.14);
+          const cx1 = Math.max(0, Math.floor(bx1 - pad)), cy1 = Math.max(0, Math.floor(by1 - pad));
+          const cx2 = Math.min(srcImg.naturalWidth, Math.ceil(bx2 + pad)), cy2 = Math.min(srcImg.naturalHeight, Math.ceil(by2 + pad));
+          const cw = Math.max(1, cx2 - cx1), ch = Math.max(1, cy2 - cy1);
+          const outW = 160, outH = 112;
+          canvas.width = outW; canvas.height = outH;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, outW, outH);
+          const scale = Math.min(outW / cw, outH / ch);
+          const dw = cw * scale, dh = ch * scale;
+          const ox = (outW - dw) / 2, oy = (outH - dh) / 2;
+          ctx.drawImage(srcImg, cx1, cy1, cw, ch, ox, oy, dw, dh);
+          ctx.strokeStyle = "#64748b";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 3]);
+          ctx.strokeRect(ox + (bx1 - cx1) * scale, oy + (by1 - cy1) * scale, bw * scale, bh * scale);
+        });
+      });
+    }
+
+    function renderComparisonCards(r, model) {
+      const catBadge = (c) => {
+        if (!c?.category_name) return "";
+        const scoreStr = c.category_visual_score != null ? ` ${Number(c.category_visual_score).toFixed(2)}` : "";
+        const lowTag = c.category_low_confidence ? ` <span style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:4px;padding:0 4px;font-size:10px">低置信度</span>` : "";
+        return `<div style="font-size:11px;font-weight:600;color:#0f172a;margin-top:2px;line-height:1.25">${escapeHtml(c.category_name)}<span style="color:#64748b;font-weight:400">${escapeHtml(scoreStr)}</span>${lowTag}</div>`;
+      };
+      const thumbImg = (c, emptyLabel, oppSide, fallbackBox) => {
+        if (c?.crop_url) {
+          return `<div class="pair-thumb-box"><a href="${escapeHtml(c.crop_url)}" target="_blank" rel="noopener"><img src="${escapeHtml(c.crop_url)}" alt="${escapeHtml(c.id)}" /></a><div class="pair-thumb-cap">${escapeHtml(c.id)}</div>${catBadge(c)}</div>`;
+        }
+        if (oppSide && Array.isArray(fallbackBox) && fallbackBox.length === 4) {
+          return `<div class="pair-thumb-box"><canvas data-patch-side="${escapeHtml(oppSide)}" data-box="${escapeHtml(fallbackBox.join(','))}"></canvas><div class="pair-thumb-cap">${escapeHtml(emptyLabel)}</div></div>`;
+        }
+        return `<div class="pair-thumb-box"><div style="height:84px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:11px">${escapeHtml(emptyLabel)}</div></div>`;
+      };
+
+      // 1) Changes cards
+      const chWrap = $("changeChangesWrap");
+      const chEl = $("changeChangesCards");
+      if (model.changeList.length) {
+        chWrap.hidden = false;
+        $("changeChangesCount").textContent = `共 ${model.changeList.length} 项`;
+        chEl.innerHTML = model.changeList.map(info => {
+          const c = info.change;
+          const bItem = c.before_id ? model.lookup.get(c.before_id) : null;
+          const aItem = c.after_id ? model.lookup.get(c.after_id) : null;
+          const boxB = c.before_box || bItem?.box || c.after_box || aItem?.box;
+          const boxA = c.after_box || aItem?.box || c.before_box || bItem?.box;
+          const meta = [c.category_name ? `类别 ${c.category_name}` : "", c.depth_diff_mm != null ? `Δ深度 ${Math.round(c.depth_diff_mm)} mm` : "", c.similarity != null ? `相似度 ${(c.similarity * 100).toFixed(1)}%` : ""].filter(Boolean).join(" · ");
+          return `<div class="pair-card alert-card" data-ekey="${escapeHtml(info.ekey)}">
+            <div class="pair-card-head"><span style="font-weight:700;color:${escapeHtml(info.color)}">${escapeHtml(info.tag)} ${escapeHtml(c.kind)}</span><span class="small">${escapeHtml(meta || "人工复核")}</span></div>
+            <div class="pair-thumbs">
+              ${thumbImg(bItem, "图 1 同位原貌", "before", boxA)}
+              <div class="pair-arrow">→</div>
+              ${thumbImg(aItem, "图 2 同位现貌", "after", boxB)}
+            </div>
+          </div>`;
+        }).join("");
+      } else {
+        chWrap.hidden = true;
+        chEl.innerHTML = "";
+      }
+
+      // 2) Correspondence pair cards (#changePairList)
+      $("changePairCount").textContent = model.pairList.length ? `共 ${model.pairList.length} 组可靠一一对应` : "0 组";
+      $("changePairList").innerHTML = model.pairList.map(info => {
+        const p = info.pair;
+        const bItem = p.before_id ? model.lookup.get(p.before_id) : null;
+        const aItem = p.after_id ? model.lookup.get(p.after_id) : null;
+        const simPct = p.similarity != null ? (Number(p.similarity) * 100).toFixed(1) + "%" : "—";
+        const iouStr = p.match_stage === "same_spot" ? "同位一致" : (p.mask_iou != null ? `IoU ${Number(p.mask_iou).toFixed(2)}` : "");
+        const stageBadge = p.match_stage === "secondary"
+          ? `<span style="background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;border-radius:4px;padding:0 5px;font-size:10px;font-weight:600">二次匹配</span>`
+          : (p.match_stage === "same_spot"
+            ? `<span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;border-radius:4px;padding:0 5px;font-size:10px;font-weight:600">同位补齐</span>`
+            : "");
+        const primaryCat = (aItem?.category_name || bItem?.category_name || "");
+        return `<div class="pair-card" data-ekey="${escapeHtml(info.ekey)}" data-catname="${escapeHtml(primaryCat)}">
+          <div class="pair-card-head">
+            <span style="display:inline-flex;align-items:center;gap:6px;font-weight:700"><span style="width:10px;height:10px;border-radius:999px;background:${escapeHtml(info.color)};display:inline-block"></span>${escapeHtml(p.label)}${stageBadge}</span>
+            <span class="small">相似度 ${escapeHtml(simPct)} ${escapeHtml(iouStr)}</span>
+          </div>
+          <div class="pair-thumbs">
+            ${thumbImg(bItem, "图 1 同位补齐", "before", aItem?.box || null)}
+            <div class="pair-arrow">↔</div>
+            ${thumbImg(aItem, "图 2 同位补齐", "after", bItem?.box || null)}
+          </div>
+        </div>`;
+      }).join("") || '<div class="small">当前没有可靠的一对一候选，请查看变化或待复核卡片。</div>';
+
+      // 3) Uncertainty cards
+      const unWrap = $("changeUncertainWrap");
+      const unEl = $("changeUncertainCards");
+      if (model.uncertainList.length) {
+        unWrap.hidden = false;
+        $("changeUncertainCount").textContent = `共 ${model.uncertainList.length} 组`;
+        unEl.innerHTML = model.uncertainList.map(info => {
+          const u = info.uncertain;
+          const bItem = info.beforeIds.length ? model.lookup.get(info.beforeIds[0]) : null;
+          const aItem = info.afterIds.length ? model.lookup.get(info.afterIds[0]) : null;
+          const fallbackB = aItem?.box || null;
+          const fallbackA = bItem?.box || null;
+          const extraNote = (bItem?.same_spot_similarity != null || aItem?.same_spot_similarity != null)
+            ? `同位相似 ${(bItem?.same_spot_similarity ?? aItem?.same_spot_similarity)}`
+            : (info.beforeIds.length + info.afterIds.length > 2 ? `含 ${info.beforeIds.length + info.afterIds.length} 个候选` : "");
+          return `<div class="pair-card uncertain-card" data-ekey="${escapeHtml(info.ekey)}">
+            <div class="pair-card-head"><span style="font-weight:700;color:#b45309">${escapeHtml(info.tag)} 待复核</span><span class="small">${escapeHtml(extraNote)}</span></div>
+            <div class="small" style="margin-bottom:6px;line-height:1.35">${escapeHtml(u.reason || "对应不确定")}</div>
+            <div class="pair-thumbs">
+              ${thumbImg(bItem, "图 1 同位对照", "before", fallbackB)}
+              <div class="pair-arrow">?</div>
+              ${thumbImg(aItem, "图 2 同位对照", "after", fallbackA)}
+            </div>
+          </div>`;
+        }).join("");
+      } else {
+        unWrap.hidden = true;
+        unEl.innerHTML = "";
+      }
+      renderPatchCanvases(r);
+    }
+
+    function bindCompareWorkbenchEvents() {
+      if (compareUi.eventsBound) return;
+      compareUi.eventsBound = true;
+      $("compareViewTabs")?.addEventListener("click", e => {
+        const btn = e.target.closest("[data-view]");
+        if (btn) setCompareView(btn.dataset.view);
+      });
+      $("compareFilterTabs")?.addEventListener("click", e => {
+        const btn = e.target.closest("[data-filter]");
+        if (!btn) return;
+        compareUi.filter = btn.dataset.filter;
+        $("compareFilterTabs").querySelectorAll("[data-filter]").forEach(b => b.classList.toggle("active", b.dataset.filter === compareUi.filter));
+        if (currentChangeResult && compareUi.model) {
+          renderSideVectorStage(currentChangeResult, compareUi.model, "before");
+          renderSideVectorStage(currentChangeResult, compareUi.model, "after");
+          applyCompareHighlight();
+        }
+      });
+      $("toggleLabels")?.addEventListener("change", () => {
+        compareUi.showLabels = $("toggleLabels").checked;
+        if (currentChangeResult && compareUi.model) {
+          renderSideVectorStage(currentChangeResult, compareUi.model, "before");
+          renderSideVectorStage(currentChangeResult, compareUi.model, "after");
+          applyCompareHighlight();
+        }
+      });
+      $("toggleRoiOverlay")?.addEventListener("change", () => {
+        compareUi.showRoi = $("toggleRoiOverlay").checked;
+        if (currentChangeResult && compareUi.model) {
+          renderSideVectorStage(currentChangeResult, compareUi.model, "before");
+          renderSideVectorStage(currentChangeResult, compareUi.model, "after");
+          applyCompareHighlight();
+        }
+      });
+      $("toggleStaticImg")?.addEventListener("change", () => {
+        compareUi.staticImg = $("toggleStaticImg").checked;
+        if (currentChangeResult) syncCompareMediaSources(currentChangeResult);
+      });
+
+      const handlePointer = (container, isClick = false) => {
+        if (!container) return;
+        container.addEventListener("mouseover", e => {
+          const el = e.target.closest("[data-ekey]");
+          const next = el ? el.getAttribute("data-ekey") : null;
+          if (compareUi.hoveredKey !== next) { compareUi.hoveredKey = next; applyCompareHighlight(); }
+        });
+        container.addEventListener("mouseleave", () => {
+          if (compareUi.hoveredKey !== null) { compareUi.hoveredKey = null; applyCompareHighlight(); }
+        });
+        if (isClick) {
+          container.addEventListener("click", e => {
+            if (e.target.closest("a")) return;
+            const el = e.target.closest("[data-ekey]");
+            if (!el) { compareUi.lockedKey = null; applyCompareHighlight(); return; }
+            const next = el.getAttribute("data-ekey");
+            compareUi.lockedKey = (compareUi.lockedKey === next) ? null : next;
+            applyCompareHighlight();
+          });
+        }
+      };
+      ["svgBefore", "svgAfter", "changeChangesCards", "changePairList", "changeUncertainCards"].forEach(id => handlePointer($(id), true));
+
+      const stage = $("swipeStage");
+      let swiping = false;
+      const updateFromPointer = ev => {
+        if (!stage) return;
+        const rect = stage.getBoundingClientRect();
+        if (rect.width > 0) setSwipePosition(((ev.clientX - rect.left) / rect.width) * 100);
+      };
+      stage?.addEventListener("pointerdown", e => { swiping = true; stage.setPointerCapture?.(e.pointerId); updateFromPointer(e); });
+      stage?.addEventListener("pointermove", e => { if (swiping) updateFromPointer(e); });
+      stage?.addEventListener("pointerup", () => { swiping = false; });
+      stage?.addEventListener("pointercancel", () => { swiping = false; });
+      $("swipeRange")?.addEventListener("input", e => setSwipePosition(e.target.value));
+
+      const setBlinkOpacity = (alphaPct, label) => {
+        stopBlinkTimer();
+        if ($("blinkAfterImg")) $("blinkAfterImg").style.opacity = String(Number(alphaPct) / 100);
+        if ($("blinkAlpha")) $("blinkAlpha").value = String(alphaPct);
+        if ($("blinkCornerTag")) $("blinkCornerTag").textContent = label;
+      };
+      $("blinkShowBefore")?.addEventListener("click", () => setBlinkOpacity(0, "仅看：上次盘库"));
+      $("blinkShowAfter")?.addEventListener("click", () => setBlinkOpacity(100, "仅看：最新采集（已配准）"));
+      $("blinkAlpha")?.addEventListener("input", e => setBlinkOpacity(e.target.value, `叠加对比 ${e.target.value}%`));
+      $("blinkAutoBtn")?.addEventListener("click", () => {
+        if (compareUi.blinkTimer) { stopBlinkTimer(); return; }
+        compareUi.blinkShowAfter = false;
+        $("blinkAutoBtn").textContent = "停止自动闪烁";
+        const tick = () => {
+          compareUi.blinkShowAfter = !compareUi.blinkShowAfter;
+          const pct = compareUi.blinkShowAfter ? 100 : 0;
+          if ($("blinkAfterImg")) $("blinkAfterImg").style.opacity = String(pct / 100);
+          if ($("blinkAlpha")) $("blinkAlpha").value = String(pct);
+          if ($("blinkCornerTag")) $("blinkCornerTag").textContent = compareUi.blinkShowAfter ? "自动闪烁：最新采集" : "自动闪烁：上次盘库";
+        };
+        tick();
+        compareUi.blinkTimer = setInterval(tick, 700);
+      });
+    }
+
+    function syncCompareMediaSources(r) {
+      const hasAlignedClean = Boolean(r.urls?.before && (r.urls?.aligned || r.urls?.after));
+      const useCleanVector = hasAlignedClean && !compareUi.staticImg && [...(r.candidates?.before || []), ...(r.candidates?.after || [])].some(c => Array.isArray(c.box));
+      const srcB = useCleanVector ? r.urls.before : (r.urls.correspond_before || r.urls.before || "");
+      const srcA = useCleanVector ? (r.urls.aligned || r.urls.after) : (r.urls.correspond_after || r.urls.aligned || r.urls.after || "");
+      const imgB = $("correspondBefore"), imgA = $("correspondAfter");
+      const redraw = () => {
+        if (currentChangeResult === r && compareUi.model) {
+          renderSideVectorStage(r, compareUi.model, "before");
+          renderSideVectorStage(r, compareUi.model, "after");
+          applyCompareHighlight();
+        }
+      };
+      imgB.onload = redraw;
+      imgA.onload = redraw;
+      imgB.src = srcB || "";
+      imgA.src = srcA || "";
+      if (compareUi.model) redraw();
+    }
+
+    function showChangeResult(r, fromHistory=false) {
+      bindCompareWorkbenchEvents();
+      stopBlinkTimer();
+      currentChangeResult = r;
+      compareUi.hoveredKey = null;
+      compareUi.lockedKey = null;
+      compareUi.selectedCategory = null;
+      if ($("changeInputPreviewDetails")) $("changeInputPreviewDetails").open = false;
+
+      const hero = $("changeHeroBanner");
+      const meta = STATUS_META[r.status] || { label: r.status || "已完成", pill: "复核" };
+      if (hero) hero.dataset.status = r.status || "idle";
+      if ($("changeStatusPill")) $("changeStatusPill").textContent = meta.label;
+      $("changeSummary").textContent = `${r.message}（${r.location} · ${r.created_at}）`;
+
+      const method = r.alignment?.method === 'ecc_euclidean' ? (r.alignment.identical_images ? 'ECC 像素一致' : 'ECC + 背景特征') : r.alignment?.method === 'clahe_ecc_unverified' ? '增强 ECC（未核验）' : r.alignment?.method === 'unregistered_resize' ? '未配准缩放' : '深度抗眩光 SIFT';
+      const eccChip = r.ecc != null ? `配准：${method} (ECC ${r.ecc}${r.alignment?.foreground_ecc != null ? ' / 前景 ' + r.alignment.foreground_ecc : ''})` : `配准：${method}`;
+      const chips = [eccChip];
+      if (r.depth_roi?.depth_roi_used) {
+        chips.push(`Depth ROI：第${r.depth_roi.layer ?? '—'}层 · < ${Math.round(r.depth_roi.max_fg_mm)}mm`);
+      }
+      chips.push(`疑似变化 ${(r.changes || []).length}`);
+      chips.push(`一一对应 ${(r.correspondence_pairs || []).length}`);
+      const secRes = r.secondary_resolution;
+      if (secRes && (secRes.secondary_matched || secRes.same_spot_promoted || secRes.absorbed_fragments?.length)) {
+        const parts = [];
+        if (secRes.secondary_matched) parts.push(`二次匹配 ${secRes.secondary_matched}`);
+        if (secRes.same_spot_promoted) parts.push(`同位补齐 ${secRes.same_spot_promoted}`);
+        if (secRes.absorbed_fragments?.length) parts.push(`吸收碎片 ${secRes.absorbed_fragments.length}`);
+        chips.push(parts.join(' / '));
+      }
+      if (r.uncertainties?.length) chips.push(`待复核 ${r.uncertainties.length}`);
+      chips.push(`候选 ${r.candidate_counts?.before ?? '—'}/${r.candidate_counts?.after ?? '—'}`);
+      if (r.seconds != null) chips.push(`耗时 ${r.seconds}s`);
+      if ($("changeMetricStrip")) {
+        $("changeMetricStrip").innerHTML = chips.map(t => `<span class="metric-chip">${escapeHtml(t)}</span>`).join("");
+      }
+
+      const urgentWarnings = [];
+      if (r.reference_warning) urgentWarnings.push(r.reference_warning + "；结果需人工复核。");
+      if (r.quality_warnings?.length) urgentWarnings.push("配准核验未通过：已自动禁用疑似移动误判，颜色与位置对应仅供参考。");
+      if (r.unsegmented_difference?.needs_review) urgentWarnings.push(`存在未归属候选的画面像素差异（占比 ${(r.unsegmented_difference.roi_fraction * 100).toFixed(2)}%），建议使用「卷帘滑块」核对原图差异区域。`);
+      if ($("changeAlertsBanner")) {
+        $("changeAlertsBanner").innerHTML = urgentWarnings.map(w => `<p class="small warn" style="margin:6px 0">${escapeHtml(w)}</p>`).join("");
+      }
+
+      const cs = r.classification_summary;
+      const ccWrap = $("changeCategoryCountsWrap");
+      if (ccWrap) {
+        if (cs && Array.isArray(cs.count_diffs) && cs.count_diffs.length) {
+          ccWrap.hidden = false;
+          const pinfo = cs.prototype_info || {};
+          $("changeCategoryCountsMeta").textContent =
+            `上次共 ${cs.before?.total_items ?? 0} 件 / 本次共 ${cs.after?.total_items ?? 0} 件 · 点击任意类别可高亮图中全部该类物品（原型库 ${pinfo.valid_labeled_rows ?? '—'} 样本/${pinfo.category_count ?? '—'} 类，跳过空白 ${pinfo.blank_rows ?? 0}）`;
+          const ccTbody = $("changeCategoryCountsTable").querySelector("tbody");
+          ccTbody.innerHTML = cs.count_diffs.map(d => {
+            const deltaText = d.delta > 0 ? `+${d.delta}` : String(d.delta);
+            const deltaStyle = d.delta > 0 ? "color:#15803d;font-weight:700" : d.delta < 0 ? "color:#b91c1c;font-weight:700" : "color:#64748b";
+            const lowStyle = (d.before_low_conf || d.after_low_conf) ? "color:#b45309;font-weight:600" : "color:#64748b";
+            return `<tr data-catname="${escapeHtml(d.name)}" style="cursor:pointer" title="点击高亮图中该类别全部物品"><td><b>${escapeHtml(d.name)}</b></td><td>${d.before_count}</td><td>${d.after_count}</td><td style="${deltaStyle}">${escapeHtml(deltaText)}</td><td style="${lowStyle}">${d.before_low_conf} / ${d.after_low_conf}</td></tr>`;
+          }).join("");
+          ccTbody.querySelectorAll("tr[data-catname]").forEach(tr => {
+            tr.addEventListener("click", () => {
+              const name = tr.getAttribute("data-catname");
+              compareUi.lockedKey = null;
+              compareUi.hoveredKey = null;
+              compareUi.selectedCategory = (compareUi.selectedCategory === name) ? null : name;
+              applyCompareHighlight();
+            });
+          });
+        } else {
+          ccWrap.hidden = true;
+          $("changeCategoryCountsTable").querySelector("tbody").innerHTML = "";
+        }
+      }
+
+      const alignmentDetail = r.alignment ? `<p class="small">配准方法：${escapeHtml(method)}；原始 ECC：${escapeHtml(r.ecc ?? '—')}${r.alignment.normalized_ecc != null ? '；增强后 ECC：'+escapeHtml(r.alignment.normalized_ecc) : ''}。</p>` : '';
+      const droi = r.depth_roi;
+      const depthNote = droi?.depth_roi_used
+        ? `<p class="small">Depth 前景 ROI：第 ${escapeHtml(droi.layer ?? '—')} 层，Depth ${(droi.depth_shape || []).slice().reverse().join('×')} → RGB ${(droi.rgb_shape || []).slice().reverse().join('×')}，前景阈值 &lt; ${escapeHtml(Math.round(droi.max_fg_mm))} mm（前景占比 ${escapeHtml((droi.fg_pixel_ratio * 100).toFixed(1))}%）。</p>`
+        : '';
+      const quality = r.quality_warnings?.length ? `<div class="small warn">${r.quality_warnings.map(x=>`<div>${escapeHtml(x)}</div>`).join('')}</div>` : '';
+      const cacheNote = r.pipeline_version ? `<p class="small">上次照片缓存：${r.reference_cache?.hit ? '命中' : '未命中'}；有效候选：${escapeHtml(r.candidate_counts?.before ?? '—')} / ${escapeHtml(r.candidate_counts?.after ?? '—')}；耗时：${escapeHtml(r.seconds ?? '—')} 秒。</p>` : '';
+      $("changeDetails").innerHTML = depthNote + quality + alignmentDetail + cacheNote;
+
+      if (Array.isArray(r.roi) && r.roi.length === 4) {
+        const [x1, y1, x2, y2] = r.roi;
+        for (const side of ['Before','After']) {
+          const box = $('change'+side+'Roi');
+          Object.assign(box.style, {left:(x1*100)+'%',top:(y1*100)+'%',width:((x2-x1)*100)+'%',height:((y2-y1)*100)+'%'});
+        }
+      }
+      const hasCorrespondence = !!(r.urls.correspond_before && r.urls.correspond_after);
+      $("changeCorrespondence").hidden = !hasCorrespondence;
+      if (hasCorrespondence) {
+        $("correspondAfterTitle").textContent = r.alignment?.trusted === false ? '图 2：最新采集（对齐未核验）' : '图 2：最新采集（已配准对齐）';
+        $("correspondBeforeLink").href = r.urls.correspond_before;
+        $("correspondAfterLink").href = r.urls.correspond_after;
+        if ($("toggleStaticImg")) {
+          const hasAlignedClean = Boolean(r.urls?.before && (r.urls?.aligned || r.urls?.after));
+          $("toggleStaticImg").disabled = !hasAlignedClean;
+          if (!hasAlignedClean) { compareUi.staticImg = true; $("toggleStaticImg").checked = true; }
+          else { $("toggleStaticImg").checked = compareUi.staticImg; }
+        }
+        compareUi.model = buildCompareModel(r);
+        syncCompareMediaSources(r);
+        renderComparisonCards(r, compareUi.model);
+        const swipeB = r.urls.before || r.urls.correspond_before;
+        const swipeA = r.urls.aligned || r.urls.after || r.urls.correspond_after;
+        if ($("swipeBeforeImg")) $("swipeBeforeImg").src = swipeB || "";
+        if ($("swipeAfterImg")) $("swipeAfterImg").src = swipeA || "";
+        if ($("blinkBeforeImg")) $("blinkBeforeImg").src = swipeB || "";
+        if ($("blinkAfterImg")) $("blinkAfterImg").src = swipeA || "";
+        setCompareView(compareUi.view);
+        setSwipePosition(compareUi.swipePct);
+      }
+      const image = $("changeAnnotation"); image.style.display = r.urls.annotation ? 'block' : 'none'; if (r.urls.annotation) image.src = r.urls.annotation;
+      $("changeLegend").textContent = r.pipeline_version ? '算法静态标注图：黄色为固定框，红色为旧 SAM 掩码，绿色为新 SAM 掩码。' : '标注图：黄色为固定框，红框为旧位置，绿框为新位置。';
+      const allCandidates = [...(r.candidates?.before || []).map(c=>({...c,side:'上次'})), ...(r.candidates?.after || []).map(c=>({...c,side:'最新'}))];
+      $("changeCandidatesSection").hidden = !allCandidates.length;
+      $("changeCandidates").innerHTML = allCandidates.map(c=>`<div style="width:115px"><div class="small">${escapeHtml(c.side)} ${escapeHtml(c.id)}${c.clipped?'（边界截断）':''}</div><a href="${escapeHtml(c.crop_url || '#')}" target="_blank"><img src="${escapeHtml(c.crop_url || '')}" style="width:100%;background:white" /></a><a class="small" href="${escapeHtml(c.mask_url || '#')}" target="_blank">查看掩码</a></div>`).join('');
+      if (fromHistory) {
+        for (const side of ['Before','After']) { const img=$('change'+side+'Preview'); if (img.dataset.objectUrl) URL.revokeObjectURL(img.dataset.objectUrl); delete img.dataset.objectUrl; $('change'+side).value=''; }
+        $('changeBeforePreview').src = r.urls.before; $('changeAfterPreview').src = r.urls.after; refreshChangeRoi(false);
+      }
+    }
+    async function runPhotoChange() {
+      if (changeBusy || samBusy || qwenBusy || endToEndBusy) return;
+      const isBatch = $("changeImportMode")?.value === "batch";
+      if (isBatch) {
+        if (!resolvedChangePaths.before_path || !resolvedChangePaths.after_path || !$("changeConfirm").checked) {
+          $("changeSummary").textContent = '请先按库位自动匹配到两张照片，并勾选确认库位、机位及红框。';
+          return;
+        }
+      } else if (!$("changeBefore").files[0] || !$("changeAfter").files[0] || !$("changeConfirm").checked) {
+        $("changeSummary").textContent = '请选择两张照片并确认库位、机位及红框。';
+        return;
+      }
+      const form=new FormData(); form.append('location',$("changeLocation").value); form.append('confirmed','true');
+      const useDepth = $("changeUseDepthRoi") ? $("changeUseDepthRoi").checked : true;
+      if (isBatch) {
+        form.append('before_path', resolvedChangePaths.before_path);
+        form.append('after_path', resolvedChangePaths.after_path);
+        if (useDepth && resolvedChangePaths.before_depth_path) form.append('before_depth_path', resolvedChangePaths.before_depth_path);
+        if (useDepth && resolvedChangePaths.after_depth_path) form.append('after_depth_path', resolvedChangePaths.after_depth_path);
+      } else {
+        form.append('before_file',$("changeBefore").files[0]); form.append('after_file',$("changeAfter").files[0]);
+        if (useDepth && $("changeBeforeDepth")?.files[0]) form.append('before_depth_file',$("changeBeforeDepth").files[0]);
+        if (useDepth && $("changeAfterDepth")?.files[0]) form.append('after_depth_file',$("changeAfterDepth").files[0]);
+      }
+      form.append('parameters',JSON.stringify({min_ecc:Number($("changeEcc").value),pixel_threshold:Number($("changePixel").value),min_change_fraction:Number($("changeArea").value),similarity:Number($("changeSimilarity").value),movement:Number($("changeMovement").value),clip_batch_size:Number($("changeBatch").value),continue_on_unreliable:$("changeContinue").checked,use_depth_roi:useDepth}));
+      form.append('config',JSON.stringify(collectConfig())); changeBusy=true; updateRunButtons(); status('正在比较照片，SAM 与 MobileCLIP 将分阶段运行…');
+      try { const r=await api('/api/photo-change/compare',{method:'POST',body:form}); showChangeResult(r); await loadChangeHistory(); status(r.message); }
+      catch(e) { $("changeSummary").textContent='对比失败：'+e.message; status('对比失败：'+e.message); }
+      finally { changeBusy=false; updateRunButtons(); }
+    }
+
+    function clearPresenceResult() {
+      presenceResult = null;
+      $("presenceTable").querySelector("tbody").innerHTML = "";
+      $("presenceSummary").textContent = "先获取或填写模拟清单，对当前图片运行 SAM，再匹配清单物品。";
+    }
+
+    function syncQwenBackendSettings() {
+      const apiMode = $("qwenBackend").value === "siliconflow";
+      $("qwenLocalSettings").hidden = apiMode;
+      $("qwenApiSettings").hidden = !apiMode;
     }
 
     function parsePrompts(value) {
@@ -509,7 +1923,7 @@
     function renderCatalogPreview(preview = []) {
       const tbody = $("catalogPreviewBody");
       if (!preview.length) {
-        tbody.innerHTML = `<tr><td colspan="3" class="small">未加载目录</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="small">未加载目录</td></tr>`;
         return;
       }
       tbody.innerHTML = preview.map(row => `
@@ -517,6 +1931,9 @@
           <td>${escapeHtml(row.row)}</td>
           <td>${escapeHtml(row.name)}</td>
           <td>${escapeHtml(row.spec)}</td>
+          <td>${escapeHtml(row.inventory_quantity)}</td>
+          <td>${escapeHtml(row.location)}</td>
+          <td>${(row.photo_cells || []).map(cell => `<a href="/api/catalog/photo/${encodeURIComponent(cell)}" target="_blank" rel="noopener">照片 ${escapeHtml(cell)}</a>`).join(" ")}</td>
         </tr>
       `).join("");
     }
@@ -531,7 +1948,7 @@
       }
       catalog = data;
       $("catalogPath").value = data.catalog_path || $("catalogPath").value;
-      $("catalogInfo").textContent = `已自动导入：记录 ${data.counts.items} 条，物资名称 ${data.counts.unique_names} 个`;
+      $("catalogInfo").textContent = `已自动导入：记录 ${data.counts.items} 条，物资名称 ${data.counts.unique_names} 个；照片按库位关联，不是单品确认`;
       renderCatalogPreview(data.preview || []);
     }
 
@@ -539,13 +1956,19 @@
       return {
         catalog_xlsx: $("catalogPath").value.trim(),
         image_path: $("imagePath").value.trim(),
+        depth_path: $("depthPath").value.trim(),
+        batch_dir: $("batchDirPath") ? $("batchDirPath").value.trim() : "",
+        change_before_dir: $("changeBeforeDir") ? $("changeBeforeDir").value.trim() : "",
+        change_after_dir: $("changeAfterDir") ? $("changeAfterDir").value.trim() : "",
+        location_hint: $("locationHint").value.trim(),
+        use_depth_roi: $("useDepthRoi").checked,
         output_dir: $("outputDir").value.trim(),
-        sheet_name: $("sheetName").value.trim() || "Sheet1",
+        sheet_name: $("sheetName").value.trim() || "Sheet2",
         sam3_prompts: samPromptItems.join(","),
         sam3_threshold: Number($("samThreshold").value || 0.15),
         sam3_mask_threshold: Number($("samMaskThreshold").value || 0.5),
         sam3_long_side: Number($("samLongSide").value || 0),
-        min_area_ratio: Number($("minArea").value || 0.005),
+        min_area_ratio: Number($("minArea").value || 0.002),
         max_area_ratio: Number($("maxArea").value || 0.85),
         dedupe_containment: Number($("dedupeContainment").value || 0.98),
         max_candidates: Number($("maxCandidates").value || 0),
@@ -554,6 +1977,10 @@
         classifier_type: $("classifierType").value,
         mobileclip_model_dir: $("mobileclipDir").value.trim(),
         mobileclip_alpha: Number($("mobileclipAlpha").value),
+        label_sheet_xlsx: $("labelSheetPath") ? $("labelSheetPath").value.trim() : "",
+        label_crops_dir: $("labelCropsDir") ? $("labelCropsDir").value.trim() : "",
+        mobileclip_low_conf_threshold: $("mobileclipLowConf") ? Number($("mobileclipLowConf").value || 0.72) : 0.72,
+        mobileclip_location_boost: $("mobileclipLocBoost") ? Number($("mobileclipLocBoost").value || 0.05) : 0.05,
         siliconflow_model: $("siliconflowModel").value.trim() || "Qwen/Qwen3.6-35B-A3B",
         siliconflow_base_url: $("siliconflowBaseUrl").value.trim() || "https://api.siliconflow.cn/v1",
         siliconflow_api_key: $("siliconflowApiKey").value.trim(),
@@ -566,29 +1993,43 @@
       config = c || {};
       $("catalogPath").value = config.catalog_xlsx || "";
       $("imagePath").value = config.image_path || "";
+      $("depthPath").value = config.depth_path || "";
+      if ($("batchDirPath")) $("batchDirPath").value = config.batch_dir || "";
+      if ($("changeBeforeDir")) $("changeBeforeDir").value = config.change_before_dir || "";
+      if ($("changeAfterDir")) $("changeAfterDir").value = config.change_after_dir || "";
+      $("locationHint").value = config.location_hint || "";
+      const depthOn = config.use_depth_roi !== false;
+      $("useDepthRoi").checked = depthOn;
+      if ($("changeUseDepthRoi")) $("changeUseDepthRoi").checked = depthOn;
+      syncDepthUi();
       $("outputDir").value = config.output_dir || "";
-      $("sheetName").value = config.sheet_name || "Sheet1";
+      $("sheetName").value = config.sheet_name || "Sheet2";
       const prompts = parsePrompts(config.sam3_prompts || SAM_PROMPT_PRESETS.default.join(","));
       const presetKey = Object.entries(SAM_PROMPT_PRESETS).find(([, values]) => values.join(",") === prompts.join(","))?.[0] || "custom";
       setSamPrompts(prompts, presetKey);
       $("samThreshold").value = config.sam3_threshold ?? 0.15;
       $("samMaskThreshold").value = config.sam3_mask_threshold ?? 0.5;
       $("samLongSide").value = config.sam3_long_side ?? 1600;
-      $("minArea").value = config.min_area_ratio ?? 0.005;
+      $("minArea").value = config.min_area_ratio ?? 0.002;
       $("maxArea").value = config.max_area_ratio ?? 0.85;
       $("dedupeContainment").value = config.dedupe_containment ?? 0.98;
       $("maxCandidates").value = config.max_candidates ?? 0;
       $("qwenDir").value = config.qwen_model_dir || "";
       syncQwenModelPresetFromPath(config.qwen_model_dir || "");
       $("qwenBackend").value = config.qwen_backend || "transformers";
-      $("classifierType").value = config.classifier_type || "qwen";
+      $("classifierType").value = config.classifier_type || "mobileclip2";
       $("mobileclipDir").value = config.mobileclip_model_dir || "";
       $("mobileclipAlpha").value = config.mobileclip_alpha ?? 0.5;
+      if ($("labelSheetPath")) $("labelSheetPath").value = config.label_sheet_xlsx ?? "data/labeling_sheet.xlsx";
+      if ($("labelCropsDir")) $("labelCropsDir").value = config.label_crops_dir ?? "data/label_crops_white";
+      if ($("mobileclipLowConf")) $("mobileclipLowConf").value = config.mobileclip_low_conf_threshold ?? 0.75;
+      if ($("mobileclipLocBoost")) $("mobileclipLocBoost").value = config.mobileclip_location_boost ?? 0.05;
       $("siliconflowModel").value = config.siliconflow_model || "Qwen/Qwen3.6-35B-A3B";
       $("siliconflowBaseUrl").value = config.siliconflow_base_url || "https://api.siliconflow.cn/v1";
       $("siliconflowApiKey").value = "";
       $("siliconflowKeyStatus").textContent = config.siliconflow_api_key_configured ? "configured in memory" : "not configured";
       $("qwenThinking").checked = config.qwen_enable_thinking !== false;
+      syncClassifierSettings();
     }
 
     async function api(url, options = {}) {
@@ -638,23 +2079,55 @@
       status("加载 Excel 目录...");
       const form = new FormData();
       form.append("catalog_path", file ? "" : $("catalogPath").value.trim());
-      form.append("sheet_name", $("sheetName").value.trim() || "Sheet1");
+      form.append("sheet_name", $("sheetName").value.trim() || "Sheet2");
       if (file) form.append("file", file);
       catalog = await api("/api/catalog/load", {method: "POST", body: form});
       $("catalogPath").value = catalog.catalog_path;
       $("catalogInfo").textContent = `记录 ${catalog.counts.items} 条，物资名称 ${catalog.counts.unique_names} 个`;
       renderCatalogPreview(catalog.preview || []);
+      clearPresenceResult();
       status("Excel 已导入");
     }
 
-    async function loadImage(file = null) {
+    async function loadImage(file = null, depthFile = null) {
       status("加载图片...");
       const form = new FormData();
+      const effectiveDepthFile = depthFile || ($("depthFile")?.files?.[0] || null);
+      const depthEnabled = $("useDepthRoi").checked;
       form.append("image_path", file ? "" : $("imagePath").value.trim());
+      form.append("depth_path", (!file && depthEnabled) ? $("depthPath").value.trim() : "");
+      form.append("use_depth_roi", depthEnabled ? "true" : "false");
       if (file) form.append("file", file);
+      if (depthEnabled && effectiveDepthFile) form.append("depth_file", effectiveDepthFile);
       imageInfo = await api("/api/image/load", {method: "POST", body: form});
+      if ($("depthFile")) $("depthFile").value = "";
+      candidates = [];
+      rows = [];
+      $("candidateCount").textContent = "0 个候选";
+      $("candidateList").innerHTML = "";
+      clearPresenceResult();
+      renderResults();
       $("imagePath").value = imageInfo.image_path;
-      $("imageInfo").textContent = `${imageInfo.shape.width} x ${imageInfo.shape.height}`;
+      if (imageInfo.depth_explicit && !effectiveDepthFile) {
+        $("depthPath").value = imageInfo.depth_path || "";
+      } else {
+        $("depthPath").value = "";
+      }
+      $("depthPath").placeholder = !imageInfo.use_depth_roi
+        ? "已关闭 Depth（不加 Depth，按原流程识别）"
+        : imageInfo.depth_available
+        ? `已关联 Depth: ${imageInfo.depth_path}`
+        : "未关联 Depth 图（可选，不加也可运行）";
+      if (imageInfo.location && !$("locationHint").value.trim()) {
+        $("locationHint").placeholder = `已自动识别: ${imageInfo.location}（第${imageInfo.layer}层）`;
+      }
+      const locInfo = imageInfo.location ? ` · 库位 ${imageInfo.location}（第${imageInfo.layer}层）` : "";
+      const depInfo = !imageInfo.use_depth_roi
+        ? " · 已关闭 Depth（按原流程）"
+        : imageInfo.depth_available
+        ? ` · 已关联 Depth (${imageInfo.depth_path})`
+        : " · 无关联 Depth 图（按原流程）";
+      $("imageInfo").textContent = `${imageInfo.shape.width} x ${imageInfo.shape.height}${locInfo}${depInfo}`;
       $("mainPreview").src = withCacheBust(imageInfo.image_url);
       status("图片已加载");
     }
@@ -669,6 +2142,7 @@
       status("运行 SAM 分割，可能需要几十秒...");
       candidates = [];
       rows = [];
+      clearPresenceResult();
       $("candidateCount").textContent = "0 个候选";
       $("candidateList").innerHTML = "";
       renderResults();
@@ -684,7 +2158,11 @@
         $("candidateCount").textContent = `${candidates.length} 个候选`;
         renderCandidates();
         renderResults();
-        status(`SAM 完成：原始 ${data.raw_sam3_candidates}，保留 ${data.sam3_candidates}，${data.seconds}s`);
+        const droi = data.depth_roi;
+        const roiMsg = droi?.depth_roi_used
+          ? `，Depth ROI（库位 ${droi.location || "auto"} 第${droi.layer || "?"}层，<${Math.round(droi.max_fg_mm)}mm，剔除背景候选 ${data.depth_filtered_candidates || 0} 个）`
+          : "";
+        status(`SAM 完成：原始 ${data.raw_sam3_candidates}，保留 ${data.sam3_candidates}${roiMsg}，${data.seconds}s`);
       } catch (err) {
         status("SAM 运行失败：" + err.message);
         await refreshLogs();
@@ -731,6 +2209,7 @@
       imageInfo = null;
       candidates = [];
       rows = [];
+      clearPresenceResult();
       $("imageInfo").textContent = "";
       $("mainPreview").removeAttribute("src");
       $("candidateCount").textContent = "0 个候选";
@@ -742,6 +2221,69 @@
 
     function selectedCandidateIds() {
       return Array.from($("candidateList").querySelectorAll("input[type=checkbox]:checked")).map(x => x.dataset.id);
+    }
+
+    async function loadMockInventory() {
+      const location = $("inventoryLocation").value.trim();
+      if (!location) { status("请先填写库位。"); return; }
+      try {
+        const data = await api(`/api/mock-inventory?location=${encodeURIComponent(location)}`);
+        $("mockInventoryJson").value = JSON.stringify({location: data.location, items: data.items}, null, 2);
+        clearPresenceResult();
+        status(`模拟清单已载入：库位 ${data.location}，${data.items.length} 项；尚未连接真实后端。`);
+      } catch (err) { status("获取模拟清单失败：" + err.message); }
+    }
+
+    async function runInventoryPresence() {
+      if (qwenBusy || samBusy || endToEndBusy) return;
+      let inventory;
+      try {
+        inventory = JSON.parse($("mockInventoryJson").value);
+        const location = $("inventoryLocation").value.trim();
+        if (!location || !inventory || inventory.location !== location) {
+          throw new Error("库位输入与模拟清单的 location 必须一致");
+        }
+        if (!Array.isArray(inventory.items) || !inventory.items.length) throw new Error("清单 items 不能为空");
+      } catch (err) { status("模拟清单无效：" + err.message); return; }
+      const rawThreshold = $("presenceThreshold").value.trim();
+      const threshold = Number(rawThreshold);
+      if (!rawThreshold || !Number.isFinite(threshold) || threshold < -1 || threshold > 1) {
+        status("阈值必须为 -1 到 1 之间的数值。"); return;
+      }
+      qwenBusy = true;
+      updateRunButtons();
+      clearPresenceResult();
+      status("使用 MobileCLIP2 逐项匹配清单，请稍候...");
+      try {
+        presenceResult = await api("/api/mock-inventory/match", {
+          method: "POST", headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({inventory, threshold, config: collectConfig()})
+        });
+        renderPresenceResults();
+        status(`模拟清单匹配完成：${presenceResult.items.length} 项，${presenceResult.seconds}s；结果均需复核。`);
+      } catch (err) {
+        status("清单匹配失败：" + err.message);
+        await refreshLogs();
+      } finally {
+        qwenBusy = false;
+        updateRunButtons();
+      }
+    }
+
+    function renderPresenceResults() {
+      const data = presenceResult;
+      const extra = data.excluded_candidates ? `；${data.excluded_candidates} 个无效候选未参与` : "";
+      $("presenceSummary").textContent = `模拟清单 · 库位 ${data.location} · ${data.candidate_count} 个有效候选 · 阈值 ${data.threshold} · ${data.provenance.message}${extra}；结果仅在当前页面保留。`;
+      const tbody = $("presenceTable").querySelector("tbody");
+      tbody.innerHTML = data.items.map(item => {
+        const matched = item.status === "candidate_found";
+        const score = item.best_similarity == null ? "—" : Number(item.best_similarity).toFixed(4);
+        const shared = item.shared_best_candidate ? '<div class="warn">其他物资也使用此最相似候选，不能分别确认</div>' : "";
+        const evidence = item.evidence_crop_url
+          ? `<a href="${escapeHtml(item.evidence_crop_url)}" target="_blank" rel="noopener">最相似 #${item.evidence_candidate_number}${matched ? "" : "（未达阈值）"}<br><img class="presence-evidence" src="${escapeHtml(withCacheBust(item.evidence_crop_url))}" alt="最相似候选白底图" /></a>${shared}`
+          : "—";
+        return `<tr><td>${escapeHtml(item.name)}</td><td>${escapeHtml(item.spec || "—")}</td><td>${matched ? "发现相似候选（待复核）" : "未检出"}</td><td>${score}</td><td>${evidence}</td></tr>`;
+      }).join("");
     }
 
     async function runQwen() {
@@ -761,12 +2303,15 @@
         });
         await refreshLogs();
         rows = data.rows || [];
+        if (!catalog) catalog = { names: [], specs_by_name: {} };
         catalog.names = data.names || catalog.names;
         catalog.specs_by_name = data.specs_by_name || catalog.specs_by_name;
         renderResults();
-        status(`分类完成：${rows.length} 条，${data.seconds}s（计数不代表类别已确认）`);
+        const cc = data.category_counts;
+        const sumMsg = cc ? `，共 ${cc.total_items} 件 / ${cc.category_count} 类${cc.low_confidence_total ? `（低置信度 ${cc.low_confidence_total} 件）` : ""}` : "";
+        status(`分类完成：${rows.length} 条${sumMsg}，${data.seconds}s`);
       } catch (err) {
-        status("Qwen 分类失败：" + err.message);
+        status("分类失败：" + err.message);
         await refreshLogs();
       } finally {
         qwenBusy = false;
@@ -784,6 +2329,7 @@
       status("运行 Qwen 端到端识别，直接输出 bbox 和物资信息...");
       candidates = [];
       rows = [];
+      clearPresenceResult();
       $("candidateCount").textContent = "0 个候选";
       $("candidateList").innerHTML = "";
       renderResults();
@@ -816,33 +2362,93 @@
       }
     }
 
+    function renderCategoryCountSummary(currentRows) {
+      const box = $("categoryCountSummary");
+      if (!box) return;
+      const counted = (currentRows || []).filter(r => r.count_included);
+      if (!counted.length) {
+        box.innerHTML = "";
+        return;
+      }
+      const map = new Map();
+      let lowTotal = 0;
+      for (const r of counted) {
+        const name = (r.name || "").trim() || "未分类";
+        const isLow = Boolean(r.low_confidence || r.status === "low_confidence");
+        if (isLow) lowTotal += 1;
+        if (!map.has(name)) map.set(name, { name, count: 0, low: 0, sumScore: 0 });
+        const entry = map.get(name);
+        entry.count += 1;
+        if (isLow) entry.low += 1;
+        entry.sumScore += Number(r.visual_score ?? r.name_confidence ?? 0);
+      }
+      const list = Array.from(map.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+      const chips = list.map(item => {
+        const lowTag = item.low ? ` <span style="color:#b45309">(低置信 ${item.low})</span>` : "";
+        return `<span style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:999px;border:1px solid ${item.low ? '#f59e0b' : '#cbd5e1'};background:${item.low ? '#fffbeb' : '#f8fafc'};font-size:12px"><b>${escapeHtml(item.name)}</b> × ${item.count}${lowTag}</span>`;
+      }).join("");
+      box.innerHTML = `
+        <div style="padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fafcff">
+          <div style="font-size:13px;font-weight:700;margin-bottom:6px">
+            分类计数汇总：共 ${counted.length} 件 · ${list.length} 类${lowTotal ? ` · <span style="color:#b45309">低置信度 ${lowTotal} 件（已标黄，仍归入 Top-1）</span>` : ""}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">${chips}</div>
+        </div>`;
+    }
+
     function renderResults() {
       const tbody = $("resultTable").querySelector("tbody");
       tbody.innerHTML = "";
+      renderCategoryCountSummary(rows);
       rows.forEach((r, idx) => {
         const tr = document.createElement("tr");
-        const names = (catalog?.names || []);
+        const isLow = Boolean(r.low_confidence || r.status === "low_confidence");
+        if (isLow) tr.style.background = "#fffbeb";
+        const names = [...new Set([...(catalog?.names || []), ...(r.name ? [r.name] : [])])];
         const nameOptions = names.map(n => `<option value="${escapeHtml(n)}" ${n === r.name ? "selected" : ""}>${escapeHtml(n)}</option>`).join("");
+        const isClip = r.classifier_type === "mobileclip2" || r.classifier_type === "mobileclip2_label_sheet";
+        const lowBadge = isLow ? `<span style="display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;font-size:11px;font-weight:600">低置信度</span>` : "";
+        const scoreHtml = isClip
+          ? `视觉 ${Number(r.visual_score ?? r.name_confidence ?? 0).toFixed(3)}${r.same_location ? ` <span style="color:#0369a1">(同库位+${Number(r.location_bonus || 0).toFixed(2)})</span>` : ""}${lowBadge}<br/><span class="small">${escapeHtml(r.prototype_source || "")}</span><details><summary>Top 5</summary>${(r.top5 || []).map(t => `<div class="small">${escapeHtml(t.name)}：视觉 ${Number(t.visual_score ?? t.fusion_score ?? 0).toFixed(3)}${t.same_location ? " (同库位)" : ""}</div>`).join("")}</details>`
+          : `${r.name_confidence ?? 0}/${r.spec_confidence ?? 0}`;
+        const statuses = ["confirmed","low_confidence","auto_spec","spec_review_required","name_review_required","invalid_candidate","review_required"];
         tr.innerHTML = `
           <td><input type="checkbox" class="count" ${r.count_included ? "checked" : ""} /></td>
           <td><select class="name">${nameOptions}</select></td>
           <td><select class="spec"></select></td>
           <td>
             <select class="status">
-              ${["auto_spec","spec_review_required","name_review_required","invalid_candidate","review_required"].map(s => `<option value="${s}" ${s === r.status ? "selected" : ""}>${s}</option>`).join("")}
+              ${statuses.map(s => `<option value="${s}" ${s === r.status ? "selected" : ""}>${s}</option>`).join("")}
             </select>
           </td>
-          <td>${r.classifier_type === 'mobileclip2' ? `余弦相似度 ${Number(r.fusion_score).toFixed(4)}<br/>${escapeHtml(r.prototype_source)}<details><summary>Top 5</summary>${escapeHtml(JSON.stringify(r.top5 || [], null, 2))}</details>` : `${r.name_confidence ?? 0}/${r.spec_confidence ?? 0}`}</td>
-          <td class="small">${escapeHtml((r.name_reason || "") + " " + (r.spec_reason || ""))}</td>
+          <td>${scoreHtml}</td>
+          <td class="small">${escapeHtml((r.name_reason || "") + " " + (r.spec_reason || ""))}<div class="catalog-matches"></div></td>
         `;
         tbody.appendChild(tr);
+        const countBox = tr.querySelector(".count");
         const nameSelect = tr.querySelector(".name");
         const specSelect = tr.querySelector(".spec");
-        const fillSpecs = () => {
-          const specs = (catalog?.specs_by_name?.[nameSelect.value] || []).map(x => x.spec);
-          specSelect.innerHTML = `<option value=""></option>` + specs.map(s => `<option value="${escapeHtml(s)}" ${s === r.spec ? "selected" : ""}>${escapeHtml(s)}</option>`).join("");
+        const statusSelect = tr.querySelector(".status");
+        const matches = tr.querySelector(".catalog-matches");
+        const syncLiveSummary = () => {
+          rows[idx].count_included = countBox.checked;
+          rows[idx].name = nameSelect.value;
+          rows[idx].status = statusSelect.value;
+          rows[idx].low_confidence = statusSelect.value === "low_confidence";
+          renderCategoryCountSummary(rows);
         };
-        nameSelect.addEventListener("change", fillSpecs);
+        const fillSpecs = () => {
+          const sourceRows = catalog?.specs_by_name?.[nameSelect.value] || [];
+          const specs = [...new Set(sourceRows.map(x => x.spec))];
+          specSelect.innerHTML = `<option value=""></option>` + specs.map(s => `<option value="${escapeHtml(s)}" ${s === r.spec ? "selected" : ""}>${escapeHtml(s)}</option>`).join("");
+          matches.innerHTML = sourceRows.length ? `<details><summary>同名清单候选（待核对 ${sourceRows.length} 条）</summary>` + sourceRows.map(item =>
+            `<div>表格第 ${escapeHtml(item.row)} 行：${escapeHtml(item.spec || "无规格")}，数量 ${escapeHtml(item.inventory_quantity || "未填")}，库位 ${escapeHtml(item.location || "未填")} ` +
+            (item.photo_cells || []).map(cell => `<a href="/api/catalog/photo/${encodeURIComponent(cell)}" target="_blank" rel="noopener">库位照片</a>`).join(" ") + "</div>"
+          ).join("") + "</details>" : "";
+        };
+        countBox.addEventListener("change", syncLiveSummary);
+        statusSelect.addEventListener("change", syncLiveSummary);
+        nameSelect.addEventListener("change", () => { fillSpecs(); syncLiveSummary(); });
         fillSpecs();
       });
     }
@@ -897,13 +2503,45 @@
     $("loadCatalog").addEventListener("click", () => loadCatalog());
     $("loadImage").addEventListener("click", () => loadImage());
     $("runSam").addEventListener("click", runSam);
+    $("runPresence").addEventListener("click", runInventoryPresence);
+    $("runPhotoChange").addEventListener("click", runPhotoChange);
+    $("changeBefore").addEventListener("change", () => previewChangeFile('Before'));
+    $("changeAfter").addEventListener("change", () => previewChangeFile('After'));
+    $("changeLocation").addEventListener("change", () => {
+      refreshChangeRoi();
+      loadChangeHistory();
+      if ($("changeImportMode")?.value === "batch" && ($("changeBeforeDir").value.trim() || $("changeAfterDir").value.trim())) {
+        resolvePhotoChangeDirs();
+      }
+    });
+    $("imageImportMode").addEventListener("change", syncImageImportMode);
+    $("scanBatchDir").addEventListener("click", () => scanBatchDirectory(false));
+    $("batchLocationSelect").addEventListener("change", () => {
+      if ($("batchLocationSelect").value) loadSelectedBatchLocation().catch(err => status("加载库位失败：" + err.message));
+    });
+    $("loadBatchLocation").addEventListener("click", () => loadSelectedBatchLocation().catch(err => status("加载库位失败：" + err.message)));
+    $("changeImportMode").addEventListener("change", syncChangeImportMode);
+    $("resolveChangeDirs").addEventListener("click", () => resolvePhotoChangeDirs());
+    $("openChangeHistory").addEventListener("click", async () => {
+      const id = $("changeHistory").value; if (!id) return;
+      try { showChangeResult(await api('/api/photo-change/history/'+encodeURIComponent(id)), true); }
+      catch(e) { $("changeSummary").textContent='读取历史失败：'+e.message; }
+    });
+    $("loadMockInventory").addEventListener("click", loadMockInventory);
+    $("recognitionMode").addEventListener("change", syncRecognitionMode);
+    ["inventoryLocation", "mockInventoryJson", "presenceThreshold"].forEach(id =>
+      $(id).addEventListener("input", clearPresenceResult));
     $("buildPrototypes").addEventListener("click", async () => {
       if (samBusy || qwenBusy || endToEndBusy) return;
       qwenBusy = true; updateRunButtons();
       $("prototypeStatus").textContent = "正在构建 / 校验原型…";
       try {
         const data = await api('/api/mobileclip/prototypes', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({config:collectConfig()})});
-        $("prototypeStatus").textContent = `原型 ${data.count}，缺参考图 ${data.missing_images}，缓存命中 ${data.cache_hit}`;
+        if (data.valid_labeled_rows != null) {
+          $("prototypeStatus").textContent = `标注原型库就绪：${data.valid_labeled_rows} 样本 / ${data.category_count} 类（跳过空白 ${data.blank_rows || 0}），缓存命中 ${data.cache_hit}`;
+        } else {
+          $("prototypeStatus").textContent = `原型 ${data.count}，缺单品参考图 ${data.missing_images}，中文文本未经校准 ${data.unvalidated_chinese_text || 0}，缓存命中 ${data.cache_hit}` + (data.location_photos_excluded ? "；库位照片未作为单品原型" : "");
+        }
       } catch (e) { $("prototypeStatus").textContent = e.message; }
       finally { qwenBusy = false; updateRunButtons(); }
     });
@@ -915,6 +2553,8 @@
     $("clearWorkspace").addEventListener("click", clearWorkspace);
     $("qwenModelPreset").addEventListener("change", applyQwenModelPreset);
     $("qwenDir").addEventListener("input", () => syncQwenModelPresetFromPath($("qwenDir").value));
+    $("classifierType").addEventListener("change", syncClassifierSettings);
+    $("qwenBackend").addEventListener("change", syncQwenBackendSettings);
     $("samPromptPreset").addEventListener("change", () => {
       const preset = $("samPromptPreset").value;
       if (SAM_PROMPT_PRESETS[preset]) setSamPrompts([...SAM_PROMPT_PRESETS[preset]], preset);
@@ -927,12 +2567,56 @@
       }
     });
     setupDrop("catalogDrop", "catalogFile", loadCatalog);
-    setupDrop("imageDrop", "imageFile", loadImage);
+    setupDrop("imageDrop", "imageFile", f => loadImage(f, null));
+    $("pickDepthFile").addEventListener("click", () => $("depthFile").click());
+    $("depthFile").addEventListener("change", () => {
+      const f = $("depthFile").files?.[0];
+      if (!f) return;
+      $("useDepthRoi").checked = true;
+      if ($("changeUseDepthRoi")) $("changeUseDepthRoi").checked = true;
+      syncDepthUi();
+      if ($("imagePath").value.trim() || imageInfo) {
+        loadImage(null, f).catch(err => status("Depth 加载失败：" + err.message));
+      } else {
+        status(`已选择 Depth 图：${f.name}，请再选择或加载 RGB 图片`);
+      }
+    });
+    $("clearDepth").addEventListener("click", () => {
+      $("depthPath").value = "";
+      if ($("depthFile")) $("depthFile").value = "";
+      if (imageInfo && $("imagePath").value.trim()) {
+        loadImage(null, null).catch(err => status("清除 Depth 失败：" + err.message));
+      } else {
+        status("已清除手动选择的 Depth 路径");
+      }
+    });
+    $("useDepthRoi").addEventListener("change", () => {
+      if ($("changeUseDepthRoi")) $("changeUseDepthRoi").checked = $("useDepthRoi").checked;
+      syncDepthUi();
+      $("depthPath").placeholder = $("useDepthRoi").checked
+        ? "留空自动关联同名 _depth.png"
+        : "已关闭 Depth（按原流程识别）";
+      if (imageInfo && $("imagePath").value.trim() && !samBusy && !qwenBusy && !endToEndBusy) {
+        loadImage(null, null).catch(err => status("更新 Depth 状态失败：" + err.message));
+      }
+    });
+    $("changeUseDepthRoi").addEventListener("change", () => {
+      $("useDepthRoi").checked = $("changeUseDepthRoi").checked;
+      syncDepthUi();
+      if ($("recognitionMode").value === "photo_change" && $("changeImportMode")?.value === "batch") {
+        resolvePhotoChangeDirs();
+      }
+    });
+    syncRecognitionMode();
     refreshLogs();
     setInterval(refreshLogs, 1000);
 
     loadQwenModels()
       .then(loadConfig)
+      .then(() => {
+        syncRecognitionMode();
+        if ($("batchDirPath")?.value.trim()) return scanBatchDirectory(false);
+      })
       .then(loadCurrentCatalog)
       .catch(err => status("初始化失败：" + err.message));
   </script>

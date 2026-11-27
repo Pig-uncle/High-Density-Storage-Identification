@@ -5,9 +5,9 @@
 ```powershell
 .\scripts\activate_inventory.ps1
 python run_inventory_count.py `
-  --catalog-xlsx "F:\密集库\data\inventory_dataset\catalogs\密集库物资种类管理(2).xlsx" `
-  --image "F:\密集库\data\inventory_dataset\images\密集库" `
-  --output-dir "F:\密集库\outputs\inventory_count" `
+  --catalog-xlsx "data\inventory_dataset\catalogs\密集库物资种类管理(2).xlsx" `
+  --image "data\inventory_dataset\images\密集库" `
+  --output-dir "outputs\inventory_count" `
   --require-sam3 `
   --sam3-module sam3_modelscope_adapter
 ```
@@ -26,7 +26,7 @@ python run_inventory_count.py `
 ## 目录结构
 
 ```text
-F:\密集库
+.
 ├─ code\inventory_count_app      # 源码、脚本、测试、说明
 ├─ data\inventory_dataset        # Excel 目录、仓库照片、统一样例图、原始压缩包
 ├─ models                        # YOLOE、SAM3、MobileCLIP 等模型文件
@@ -40,13 +40,13 @@ F:\密集库
 Excel 内嵌的物资对比样例图统一导出到：
 
 ```text
-F:\密集库\data\inventory_dataset\catalog_images
+data\inventory_dataset\catalog_images
 ```
 
 SigLIP 对比 embedding 统一缓存到：
 
 ```text
-F:\密集库\.cache\inventory_count\catalog_siglip_embeddings.npz
+.cache\inventory_count\catalog_siglip_embeddings.npz
 ```
 
 每个 `--output-dir` 只保存本次运行结果，不再额外生成 `catalog_images` 或 `cache`。
@@ -57,7 +57,7 @@ F:\密集库\.cache\inventory_count\catalog_siglip_embeddings.npz
 
 ```powershell
 python code\inventory_count_app\scripts\preprocess_reference_images.py `
-  --catalog-xlsx "F:\密集库\data\inventory_dataset\catalogs\密集库物资种类管理(2).xlsx" `
+  --catalog-xlsx "data\inventory_dataset\catalogs\密集库物资种类管理(2).xlsx" `
   --max-items 1 `
   --sam3-module sam3_modelscope_adapter
 ```
@@ -65,7 +65,7 @@ python code\inventory_count_app\scripts\preprocess_reference_images.py `
 生成目录：
 
 ```text
-F:\密集库\data\inventory_dataset\catalog_images_cv
+data\inventory_dataset\catalog_images_cv
 ```
 
 要让主流程使用这些 CV 样例图做 SigLIP 对比，增加：
@@ -81,9 +81,9 @@ F:\密集库\data\inventory_dataset\catalog_images_cv
 ```powershell
 .\scripts\activate_inventory.ps1
 python run_inventory_count.py `
-  --catalog-xlsx "F:\密集库\data\inventory_dataset\catalogs\密集库物资种类管理(2).xlsx" `
-  --image "F:\密集库\data\inventory_dataset\images\密集库" `
-  --output-dir "F:\密集库\outputs\inventory_count_fast" `
+  --catalog-xlsx "data\inventory_dataset\catalogs\密集库物资种类管理(2).xlsx" `
+  --image "data\inventory_dataset\images\密集库" `
+  --output-dir "outputs\inventory_count_fast" `
   --device cuda `
   --fast-mode `
   --require-sam3 `
@@ -99,9 +99,9 @@ python run_inventory_count.py `
 ```powershell
 .\scripts\activate_inventory.ps1
 python run_inventory_count.py `
-  --catalog-xlsx "F:\密集库\data\inventory_dataset\catalogs\密集库物资种类管理(2).xlsx" `
-  --image "F:\密集库\data\inventory_dataset\images\密集库\2026-06-30_163513.jpg" `
-  --output-dir "F:\密集库\outputs\single_image" `
+  --catalog-xlsx "data\inventory_dataset\catalogs\密集库物资种类管理(2).xlsx" `
+  --image "data\inventory_dataset\images\密集库\2026-06-30_163513.jpg" `
+  --output-dir "outputs\single_image" `
   --device cuda `
   --fast-mode `
   --require-sam3 `
@@ -119,9 +119,9 @@ python run_inventory_count.py `
 ```powershell
 .\scripts\activate_inventory.ps1
 python run_inventory_count.py `
-  --catalog-xlsx "F:\密集库\data\inventory_dataset\catalogs\密集库物资种类管理(2).xlsx" `
-  --image "F:\密集库\data\inventory_dataset\images\密集库" `
-  --output-dir "F:\密集库\outputs\inventory_count" `
+  --catalog-xlsx "data\inventory_dataset\catalogs\密集库物资种类管理(2).xlsx" `
+  --image "data\inventory_dataset\images\密集库" `
+  --output-dir "outputs\inventory_count" `
   --catalog-only
 ```
 

@@ -7,10 +7,12 @@ from pathlib import Path
 import torch
 from transformers import AutoModelForImageTextToText, AutoProcessor, BitsAndBytesConfig
 
+ROOT = Path(__file__).resolve().parents[3]
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Verify local Qwen3.5-4B int8 loading")
-    parser.add_argument("--model-dir", type=Path, default=Path(r"F:\密集库\models\qwen\Qwen3.5-4B"))
+    parser.add_argument("--model-dir", type=Path, default=ROOT / "models/qwen/Qwen3.5-4B")
     parser.add_argument("--gpu-memory", default="7GiB")
     parser.add_argument("--cpu-memory", default="24GiB")
     return parser.parse_args()
@@ -18,7 +20,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    cache_root = Path(os.environ.get("INVENTORY_REPO_ROOT", r"F:\密集库")) / ".cache"
+    cache_root = Path(os.environ.get("INVENTORY_REPO_ROOT", str(ROOT))) / ".cache"
     os.environ.setdefault("HF_HOME", str(cache_root / "huggingface"))
     os.environ.setdefault("TRANSFORMERS_CACHE", str(cache_root / "huggingface" / "transformers"))
 

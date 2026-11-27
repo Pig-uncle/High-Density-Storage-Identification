@@ -1,0 +1,41 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+(async()=>{
+  const root=path.resolve(__dirname,'../../..');
+  const out=path.join(root,'outputs/registration_acceptance_20261111');
+  const rows=JSON.parse(fs.readFileSync(path.join(out,'rows.json'),'utf8'));
+  const row=rows.find(r=>r.location==='2.2.3');
+  assert.equal(row.registration,'pass');
+  const before=path.join(out,'model_runs',row.model.id,'before.png');
+  const after=path.join(root,'data/2026-11-10/2号柜/2层/3格/image.png');
+  const browser=await chromium.launch({headless:true,executablePath:'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',args:['--disable-gpu']});
+  try{
+    const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.goto('http://127.0.0.1:7866/',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>document.querySelector('#catalogPath').value.includes('密集库1-8库.xlsx'),null,{timeout:60000});
+    await page.selectOption('#recognitionMode','photo_change');
+    await page.waitForFunction(()=>document.querySelector('#changeLocation').options.length===56);
+    await page.selectOption('#changeLocation','2.2.3');
+    await page.locator('#changeBefore').setInputFiles(before);await page.locator('#changeAfter').setInputFiles(after);
+    await page.locator('#changeConfirm').check();
+    await page.locator('summary').filter({hasText:'高级分割参数'}).click();
+    await page.locator('#samLongSide').fill('768');
+    const response=page.waitForResponse(r=>r.url().endsWith('/api/photo-change/compare'),{timeout:600000});
+    await page.locator('#runPhotoChange').click();
+    const res=await response; const data=await res.json();
+    assert.equal(res.status(),200); assert.equal(data.location,'2.2.3');
+    assert.ok(['feature','feature_ecc'].includes(data.alignment.method));
+    assert.ok(data.ecc>=.79);assert.ok(['changes','no_observed_change'].includes(data.status));
+    await page.waitForFunction(()=>document.querySelector('#changeDetails').textContent.includes('背景特征辅助配准'));
+    await page.waitForFunction(id=>Array.from(document.querySelector('#changeHistory').options).some(o=>o.value===id),data.id);
+    await page.selectOption('#changeHistory',data.id);await page.locator('#openChangeHistory').click();
+    await page.waitForFunction(()=>document.querySelector('#changeBefore').value==='');
+    assert.match(await page.locator('#changeDetails').innerText(),/背景特征辅助配准/);
+    await page.locator('#photoChangeResultSection').screenshot({path:path.join(out,'ui_2.2.3.png')});
+    assert.deepEqual(errors,[]);
+    console.log(JSON.stringify({status:data.status,ecc:data.ecc,alignment:data.alignment,alerts:data.changes.length},null,2));
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
