@@ -3,7 +3,7 @@
 ## 1. 核心代码地图
 1. `code/inventory_reasoning_app/photo_change.py`：变化检测主流程（Depth ROI、抗反光配准、像素差异、SAM3/MobileCLIP2 内存常驻秒切、二次比对接入、标注库分类与前后计数汇总）。
 2. `code/inventory_reasoning_app/photo_change_matching.py`：一阶段匹配 `match()` 与二阶段 `resolve_secondary_matches()`（多候选拆分、抗过曝高重叠配对、相邻深度静止防错配、SAM 碎片吸收、单侧同位补齐）。
-3. `code/inventory_reasoning_app/mobileclip_classifier.py`：`load_labeling_sheet()`、`LabelPrototypeIndex`（Top-K + 质心 + 同库位加权）、内存/磁盘双层指纹缓存与计数汇总。
+3. `code/inventory_reasoning_app/mobileclip_classifier.py`：`load_labeling_sheet()`、`LabelPrototypeIndex`（Top-K + 质心 + `local_first` 同库位优先与错放逃逸）、内存/磁盘双层指纹缓存与计数汇总。
 4. `code/inventory_reasoning_app/depth_roi.py`：基于深度图的自适应货架 ROI。
 5. `code/inventory_reasoning_app/web_app.py`：FastAPI 后端入口与配置读写。
 6. `code/inventory_reasoning_app/web/static/index.html`：单页 WebUI（默认直达照片变化对比、点击类别高亮图中对应物品）。

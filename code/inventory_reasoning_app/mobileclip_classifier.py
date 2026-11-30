@@ -366,9 +366,13 @@ class LabelPrototypeIndex:
         *,
         location=None,
         location_boost: float = 0.05,
-        low_conf_threshold: float = 0.72,
+        low_conf_threshold: float = 0.75,
         top_k_samples: int = 3,
         top_n: int = 5,
+        location_prior_mode: str = "local_first",
+        foreign_local_max: float = 0.70,
+        foreign_global_min: float = 0.92,
+        foreign_margin_min: float = 0.12,
     ) -> list[dict]:
         q = np.asarray(query_vectors, dtype=np.float32)
         if q.size == 0:
@@ -386,6 +390,7 @@ class LabelPrototypeIndex:
         boost = float(location_boost) if location_boost else 0.0
         visual_scores = np.empty((num_q, num_c), dtype=np.float32)
         loc_bonuses = np.zeros((num_c,), dtype=np.float32)
+        local_cat_indices = []
         best_sample_idx = np.empty((num_q, num_c), dtype=np.int64)
 
         for c_idx, s_indices in enumerate(self.cat_sample_indices):
@@ -406,15 +411,41 @@ class LabelPrototypeIndex:
             visual_scores[:, c_idx] = 0.65 * topk_mean + 0.35 * sim_centroids[:, c_idx]
             if norm_loc and norm_loc in self.cat_locations[c_idx]:
                 loc_bonuses[c_idx] = boost
+                local_cat_indices.append(c_idx)
 
         final_scores = visual_scores + loc_bonuses[None, :]
+        use_local_first = (location_prior_mode == "local_first") and bool(local_cat_indices)
+        local_idx_arr = np.asarray(local_cat_indices, dtype=np.int64) if use_local_first else None
         results = []
         k_top = min(max(1, int(top_n)), num_c)
         for m in range(num_q):
-            order = np.argsort(-final_scores[m])[:k_top]
+            global_order = np.argsort(-final_scores[m])
+            foreign_escape = False
+            if use_local_first:
+                local_vis = visual_scores[m, local_idx_arr]
+                local_sorted = local_idx_arr[np.argsort(-local_vis)]
+                best_local_c = int(local_sorted[0])
+                best_local_vis = float(visual_scores[m, best_local_c])
+                best_global_c = int(np.argmax(visual_scores[m]))
+                best_global_vis = float(visual_scores[m, best_global_c])
+                if (
+                    norm_loc not in self.cat_locations[best_global_c]
+                ) and (
+                    best_local_vis < float(foreign_local_max)
+                    and best_global_vis >= float(foreign_global_min)
+                    and (best_global_vis - best_local_vis) >= float(foreign_margin_min)
+                ):
+                    foreign_escape = True
+                    order = [best_global_c] + [int(c) for c in local_sorted if int(c) != best_global_c]
+                else:
+                    rest = [int(c) for c in global_order if int(c) not in set(local_cat_indices)]
+                    order = [int(c) for c in local_sorted] + rest
+                order = order[:k_top]
+            else:
+                order = [int(c) for c in global_order[:k_top]]
+
             top_list = []
-            for c_idx in order:
-                c_i = int(c_idx)
+            for c_i in order:
                 top_list.append({
                     "name": self.categories[c_i],
                     "spec": self.cat_specs[c_i],
@@ -438,6 +469,7 @@ class LabelPrototypeIndex:
                 "fusion_score": best["score"],
                 "location_bonus": best["location_bonus"],
                 "same_location": best["same_location"],
+                "foreign_location_escape": foreign_escape,
                 "low_confidence": low_conf,
                 "matched_sample_id": matched_sid,
                 "sample_count": best["sample_count"],

@@ -83,6 +83,29 @@ class LabelSheetClassifierTests(unittest.TestCase):
         self.assertEqual(preds_loc3[0]["name"], "千斤顶")
         self.assertTrue(preds_loc3[0]["same_location"])
 
+    def test_local_first_blocks_noisy_foreign_but_allows_strong_foreign_escape(self):
+        samples = [
+            {"sample_id": "4.2.4_01", "location": "4.2.4", "name": "磨片", "spec": "", "image_path": "a.png"},
+            {"sample_id": "2.1.1_01", "location": "2.1.1", "name": "防毒面具", "spec": "", "image_path": "b.png"},
+        ]
+        vecs = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], dtype=np.float32)
+        index = LabelPrototypeIndex(samples, vecs)
+
+        # Case 1: query has 0.78 similarity to local 磨片 and 0.87 to foreign 防毒面具 -> stays local 磨片
+        q_local = np.array([[0.78, 0.87, 0.0]], dtype=np.float32)
+        q_local /= np.linalg.norm(q_local)
+        p1 = index.classify_vectors(q_local, location="4.2.4")[0]
+        # Wait: normalized [0.78, 0.87] has dot 0.668 with local and 0.745 with foreign (foreign < 0.92 -> stays local!)
+        self.assertEqual(p1["name"], "磨片")
+        self.assertFalse(p1["foreign_location_escape"])
+
+        # Case 2: query is clearly a foreign 防毒面具 (0.99 to foreign, 0.14 to local) -> escapes to 防毒面具
+        q_foreign = np.array([[0.14, 0.99, 0.0]], dtype=np.float32)
+        q_foreign /= np.linalg.norm(q_foreign)
+        p2 = index.classify_vectors(q_foreign, location="4.2.4")[0]
+        self.assertEqual(p2["name"], "防毒面具")
+        self.assertTrue(p2["foreign_location_escape"])
+
     def test_summarize_and_diff_category_counts(self):
         before_items = [
             {"category_name": "切割片", "category_low_confidence": False, "category_visual_score": 0.91},

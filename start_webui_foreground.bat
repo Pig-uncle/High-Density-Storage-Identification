@@ -22,9 +22,11 @@ if errorlevel 1 (
   exit /b 1
 )
 
+for /f "usebackq delims=" %%I in (`powershell -NoProfile -Command "(tailscale ip -4 2>$null | Select-Object -First 1)"`) do set "TS_IP=%%I"
 echo [启动] WebUI 前台模式：http://127.0.0.1:7860
+if defined TS_IP echo [远程] Tailscale 访问：http://%TS_IP%:7860
 echo [停止] 在本窗口按 Ctrl+C
 cd /d "%ROOT%"
-"%PY%" "%APP%" --host 127.0.0.1 --port 7860
+"%PY%" "%APP%" --host 0.0.0.0 --port 7860
 
 if not defined WEBUI_NO_PAUSE pause
